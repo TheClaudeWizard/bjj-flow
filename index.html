@@ -19,6 +19,17 @@
     <section id="page-notebook" class="page" hidden>
       <iframe id="classic-frame" title="BJJ Flow notebook"></iframe>
     </section>
+    <section id="page-map" class="page" hidden>
+      <div id="map" class="map"></div>
+      <div class="map-bar">
+        <button class="chip" id="mats-filter">Open mats this week</button>
+        <button class="chip" id="list-toggle">List</button>
+        <button class="chip" id="near-me" aria-label="Near me">📍</button>
+      </div>
+      <div id="map-msg" class="map-msg" hidden></div>
+      <div id="map-list" class="map-list" hidden></div>
+      <a class="fab" href="#/submit">+ Add your gym</a>
+    </section>
     <section id="page-account" class="page" hidden>
       <div id="account-root" class="account"></div>
       <footer class="account app-foot">
@@ -26,10 +37,18 @@
         <button class="link" id="hard-reload">Reload app (get latest version)</button>
       </footer>
     </section>
+    <section id="page-view" class="page" hidden>
+      <header class="viewbar">
+        <button class="back" id="view-back">‹ Back</button>
+        <div id="view-title" class="view-title"></div>
+      </header>
+      <div id="view-root" class="account"></div>
+    </section>
   </main>
 
   <nav id="tabbar">
     <button class="tab" data-tab="notebook"><span class="tab-ico">⬡</span>Notebook</button>
+    <button class="tab" data-tab="map"><span class="tab-ico">📍</span>Map</button>
     <button class="tab" data-tab="account"><span class="tab-ico">👤</span>Account</button>
   </nav>
 

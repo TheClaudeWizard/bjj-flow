@@ -17,7 +17,9 @@ Each phase ends with something you install and test on your iPhone 11. Rough siz
 
 ## Phase 1: Accounts + schools + verification + map/open mats (≈3–4 weeks)
 
-0. Optional password login (OPEN_QUESTIONS #7). Custom SMTP is already on from Phase 0, so second test accounts get codes.
+**Status (2026-12-12):** built on branch `claude/gracious-dirac-v4vp6i`. Setup and test steps: [`PHASE1_SETUP.md`](PHASE1_SETUP.md). Migrations are split into small files: `0002_subscriptions` … `0008_classes_open_mats`.
+
+0. Optional password login (OPEN_QUESTIONS #7). Resend is still in test mode (it only delivers to your own address), so test accounts are created in the Supabase dashboard with a password.
 1. Migrations: `schools`, `school_members`, `roster_entries`, `classes`, `open_mats`, `admin_actions`, `subscriptions` (manual grants only for now).
 2. Submit-a-school flow with address → pin (geocoded once, owner confirms by dragging).
 3. **Admin view** (only visible and only usable by `role = admin`): pending schools → approve or reject.

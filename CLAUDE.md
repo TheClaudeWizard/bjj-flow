@@ -18,7 +18,12 @@ Read `/docs` before doing anything: PLAN.md, DATA_MODEL.md, FEATURES.md, ROADMAP
 - Media: resize photos in the browser, cap video length and size per tier, tap to play, no autoplay.
 
 ## Current app facts
-- Phase 0 (in progress, 2026-12-12): `index.html` is the app shell (bottom tabs: Notebook | Account) + `js/` modules + `manifest.webmanifest` + `sw.js`. Supabase keys are in `js/config.js`.
+- Phase 0 is live on `main`. Phase 1 (2026-12-12) is built on branch `claude/gracious-dirac-v4vp6i`, waiting for Craig to run migrations 0002–0008 and test (steps: `docs/PHASE1_SETUP.md`).
+- `index.html` is the app shell (bottom tabs: Notebook | Map | Account) + a `#/…` hash router for full-screen views (`js/app.js`). Modules: `auth.js` (Account tab, code + optional password login), `state.js` (current user/profile cache), `ui.js` (helpers), `geo.js` (MapLibre loader, Nominatim lookup, pin picker), `map.js`, `schools.js` (submit/gym page/edit), `staff.js` (schedule, open mats, members, roster), `admin.js`. Supabase keys are in `js/config.js`.
+- Map: MapLibre GL 6.22.0 from jsdelivr (ESM, lazy-loaded) + OpenFreeMap `liberty` style. Address → pin uses OpenStreetMap Nominatim, once per "Find on map" tap.
+- Logged-out visitors can only read the public `schools` columns (column grants), so query with `PUBLIC_COLS` from `schools.js`, never `select('*')`, when the user may be logged out.
+- `profiles` is still own-row-only. Staff see member names through the `school_people()` RPC.
+- Resend is in test mode: emails only reach Craig's own address. Test accounts are made in Supabase (Authentication → Users → Add user, Auto Confirm) and log in with a password.
 - `classic/index.html` is the old single-file app (canvas flowchart, journal, calendar). It's shown in the Notebook tab in an iframe. It is copied from branch `claude/load-bjj-index-file-bxv93` (the iPhone-redesigned version that was live on Pages), NOT from old `main`. All state is in memory and seeded with demo data on load.
 - Save and load in the classic app work only through a downloaded `bjj-flowchart.bjjflow` JSON file: `{version:3, nodes, edges, groups, journal, calEvents, idSeq}`.
 - Service worker is network-first with `cache: 'no-cache'`, so deploys show up on the next launch. Bump `APP_VERSION` in `js/app.js` every deploy. Bump `CACHE` in `sw.js` only when the SHELL file list changes.

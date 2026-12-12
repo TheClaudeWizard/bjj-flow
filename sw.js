@@ -7,7 +7,7 @@
 // when online. Bump CACHE only when the SHELL list changes. The new worker
 // then deletes the old cache on activate.
 
-const CACHE = 'bjjflow-v2';
+const CACHE = 'bjjflow-v3';
 const SHELL = [
   './',
   'index.html',
@@ -16,6 +16,13 @@ const SHELL = [
   'js/auth.js',
   'js/supabase.js',
   'js/config.js',
+  'js/state.js',
+  'js/ui.js',
+  'js/geo.js',
+  'js/map.js',
+  'js/schools.js',
+  'js/staff.js',
+  'js/admin.js',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
