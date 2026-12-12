@@ -1,0 +1,28 @@
+# BJJ Flow — Claude Code context
+
+Read `/docs` before doing anything: PLAN.md, DATA_MODEL.md, FEATURES.md, ROADMAP.md, OPEN_QUESTIONS.md. They are the approved plan (pending Craig's answers to OPEN_QUESTIONS.md).
+
+## About the owner
+- Craig is newer to backend work. Explain decisions in plain language and give exact clicks and commands (Windows / PowerShell).
+- He tests on an iPhone 11 in Safari. Every phase must end in something he can install and test there.
+- Keep it direct and informal. Skip the lectures.
+
+## Hard rules
+- Work one roadmap phase at a time. Stop at the end of each phase for him to test and approve.
+- No frameworks, no build step. Use plain ES modules (`<script type="module">`) and load supabase-js from a CDN. Ask before adding a build tool.
+- Turn on Row Level Security for every table, with policies, in the same migration that creates it.
+- Never put secret keys in the frontend or the repo. Only the Supabase URL and the publishable/anon key go in the app. Stripe and service keys live in Edge Function secrets.
+- Migrations are numbered `.sql` files in `/supabase/migrations/`. They are the source of truth.
+- Log in with email OTP codes, not magic links (magic links break in the iOS home-screen PWA).
+- Keep the current app working at `/classic/index.html` until the Phase 3 `.bjjflow` import ships.
+- Media: resize photos in the browser, cap video length and size per tier, tap to play, no autoplay.
+
+## Current app facts
+- Phase 0 (in progress, 2026-12-12): `index.html` is the app shell (bottom tabs: Notebook | Account) + `js/` modules + `manifest.webmanifest` + `sw.js`. Supabase keys are in `js/config.js`.
+- `classic/index.html` is the old single-file app (canvas flowchart, journal, calendar). It's shown in the Notebook tab in an iframe. All state is in memory and seeded with demo data on load.
+- Save and load in the classic app work only through a downloaded `bjj-flowchart.bjjflow` JSON file: `{version:3, nodes, edges, groups, journal, calEvents, idSeq}`.
+- Service worker is network-first with `cache: 'no-cache'`, so deploys show up on the next launch. Bump `APP_VERSION` in `js/app.js` every deploy. Bump `CACHE` in `sw.js` only when the SHELL file list changes.
+- OPEN_QUESTIONS are decided (recommendations accepted). Still unanswered: #10, how many people use the app besides Craig.
+
+## End of each session
+Add a short note to the Obsidian vault file `Claude Improvement Journal.md`. Record what was done and what Craig's questions showed about his knowledge level.

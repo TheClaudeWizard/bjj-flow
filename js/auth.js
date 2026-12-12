@@ -1,0 +1,233 @@
+// Account tab: email-code login, age gate, profile setup/edit.
+import { supabase, isConfigured } from './supabase.js';
+
+const MIN_AGE = 16;
+const AGE_BLOCK_KEY = 'bjjflow.ageBlocked';
+const BELTS = ['white', 'blue', 'purple', 'brown', 'black'];
+
+let root;
+let pendingEmail = '';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (sel) => root.querySelector(sel);
+
+function setMsg(text, kind = 'err') {
+  const el = $('.msg');
+  if (el) { el.textContent = text; el.className = `msg ${kind}`; }
+}
+function busy(btn, on, label) {
+  btn.disabled = on;
+  if (label) btn.textContent = label;
+}
+
+export function initAccount(el) {
+  root = el;
+  if (!isConfigured) {
+    root.innerHTML = `<h1>Almost there</h1>
+      <p class="sub">Supabase isn't connected yet. Paste your Project URL and publishable key into <b>js/config.js</b>.</p>`;
+    return;
+  }
+  supabase.auth.onAuthStateChange((event) => {
+    // Avoid awaiting Supabase calls inside this callback (can deadlock); defer.
+    if (['INITIAL_SESSION', 'SIGNED_IN', 'SIGNED_OUT'].includes(event)) {
+      setTimeout(render, 0);
+    }
+  });
+}
+
+async function render() {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) {
+    return localStorage.getItem(AGE_BLOCK_KEY) ? renderBlocked() : renderEmail();
+  }
+  const uid = session.user.id;
+  const [{ data: priv, error: e1 }, { data: profile, error: e2 }] = await Promise.all([
+    supabase.from('profile_private').select('birthdate').eq('user_id', uid).maybeSingle(),
+    supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
+  ]);
+  if (e1 || e2 || !profile) {
+    root.innerHTML = `<h1>Something's off</h1>
+      <p class="sub">Couldn't load your profile. ${esc((e1 || e2)?.message || 'No profile row found. Did the migration run?')}</p>
+      <button class="btn ghost" id="out">Sign out</button>`;
+    $('#out').onclick = () => supabase.auth.signOut();
+    return;
+  }
+  if (!priv?.birthdate) return renderBirthdate();
+  if (!profile.username) return renderEdit(profile, true);
+  renderProfile(profile, session.user.email);
+}
+
+function renderBlocked() {
+  root.innerHTML = `<h1>BJJ Flow</h1>
+    <p class="sub">Sorry, you're not able to create an account right now.</p>
+    <p class="sub">You can still use the Notebook tab on this device.</p>`;
+}
+
+function renderEmail() {
+  root.innerHTML = `<h1>Sign in</h1>
+    <p class="sub">Enter your email. We'll send you a code. New here? Same thing, it creates your account.</p>
+    <form id="f">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email" inputmode="email"
+             autocapitalize="off" required value="${esc(pendingEmail)}">
+      <button class="btn" type="submit">Send code</button>
+      <div class="msg"></div>
+    </form>`;
+  $('#f').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('.btn');
+    const email = $('#email').value.trim().toLowerCase();
+    busy(btn, true, 'Sending…');
+    const { error } = await supabase.auth.signInWithOtp({
+      email, options: { shouldCreateUser: true },
+    });
+    busy(btn, false, 'Send code');
+    if (error) return setMsg(friendly(error));
+    pendingEmail = email;
+    renderCode();
+  };
+}
+
+function renderCode() {
+  root.innerHTML = `<h1>Check your email</h1>
+    <p class="sub">We sent a code to <b>${esc(pendingEmail)}</b>. Type it below.
+      Don't tap any link in the email, just copy the code.</p>
+    <form id="f">
+      <label for="code">Code</label>
+      <input id="code" class="code" type="text" inputmode="numeric"
+             autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required>
+      <button class="btn" type="submit">Log in</button>
+      <div class="msg"></div>
+    </form>
+    <button class="link" id="back">Use a different email</button>`;
+  $('#code').focus();
+  $('#back').onclick = renderEmail;
+  $('#f').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('.btn');
+    busy(btn, true, 'Checking…');
+    const { error } = await supabase.auth.verifyOtp({
+      email: pendingEmail, token: $('#code').value.trim(), type: 'email',
+    });
+    busy(btn, false, 'Log in');
+    if (error) return setMsg("That code didn't work. It may have expired. Go back and send a new one.");
+    // onAuthStateChange(SIGNED_IN) re-renders.
+  };
+}
+
+function renderBirthdate() {
+  root.innerHTML = `<h1>One quick thing</h1>
+    <p class="sub">What's your date of birth? It's kept private and only used to check eligibility.</p>
+    <form id="f">
+      <label for="dob">Date of birth</label>
+      <input id="dob" type="date" required max="${new Date().toISOString().slice(0, 10)}">
+      <button class="btn" type="submit">Continue</button>
+      <div class="msg"></div>
+    </form>
+    <button class="link" id="out">Sign out</button>`;
+  $('#out').onclick = () => supabase.auth.signOut();
+  $('#f').onsubmit = async (e) => {
+    e.preventDefault();
+    const dob = $('#dob').value;
+    if (!dob) return setMsg('Pick a date.');
+    if (ageFrom(dob) < MIN_AGE) return blockDevice();
+    const btn = $('.btn');
+    busy(btn, true, 'Saving…');
+    const { error } = await supabase.rpc('set_birthdate', { p_birthdate: dob });
+    busy(btn, false, 'Continue');
+    if (error) {
+      if (error.message.includes('age_requirement')) return blockDevice();
+      return setMsg(error.message);
+    }
+    render();
+  };
+}
+
+async function blockDevice() {
+  localStorage.setItem(AGE_BLOCK_KEY, '1');
+  await supabase.auth.signOut(); // SIGNED_OUT re-renders into the blocked screen
+}
+
+function ageFrom(iso) {
+  const b = new Date(iso + 'T00:00:00');
+  const t = new Date();
+  let a = t.getFullYear() - b.getFullYear();
+  if (t.getMonth() < b.getMonth() || (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())) a--;
+  return a;
+}
+
+function renderEdit(p, first = false) {
+  const beltOpts = BELTS.map((b) =>
+    `<option value="${b}" ${p.belt === b ? 'selected' : ''}>${b[0].toUpperCase() + b.slice(1)}</option>`).join('');
+  const stripeOpts = [0, 1, 2, 3, 4, 5, 6].map((n) =>
+    `<option value="${n}" ${p.stripes === n ? 'selected' : ''}>${n}</option>`).join('');
+  root.innerHTML = `<h1>${first ? 'Set up your profile' : 'Edit profile'}</h1>
+    <p class="sub">${first ? 'Pick a username. You can change all of this later.' : ''}</p>
+    <form id="f">
+      <label for="username">Username</label>
+      <input id="username" autocapitalize="off" autocorrect="off" spellcheck="false"
+             required minlength="3" maxlength="20" value="${esc(p.username)}"
+             placeholder="lowercase, numbers, _">
+      <label for="display_name">Display name</label>
+      <input id="display_name" maxlength="50" value="${esc(p.display_name)}">
+      <div class="row">
+        <div><label for="belt">Belt</label><select id="belt">${beltOpts}</select></div>
+        <div><label for="stripes">Stripes</label><select id="stripes">${stripeOpts}</select></div>
+      </div>
+      <label for="bio">Bio</label>
+      <textarea id="bio" maxlength="300">${esc(p.bio)}</textarea>
+      <label class="check"><input id="is_private" type="checkbox" ${p.is_private || p.is_minor ? 'checked' : ''}
+        ${p.is_minor ? 'disabled' : ''}> Private profile</label>
+      <button class="btn" type="submit">Save</button>
+      <div class="msg"></div>
+    </form>
+    ${first ? '' : '<button class="btn ghost" id="cancel">Cancel</button>'}`;
+  if (!first) $('#cancel').onclick = render;
+  $('#username').oninput = (e) => { e.target.value = e.target.value.toLowerCase(); };
+  $('#f').onsubmit = async (e) => {
+    e.preventDefault();
+    const username = $('#username').value.trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+      return setMsg('Username: 3–20 characters, lowercase letters, numbers or _ only.');
+    }
+    const btn = $('.btn');
+    busy(btn, true, 'Saving…');
+    const { error } = await supabase.from('profiles').update({
+      username,
+      display_name: $('#display_name').value.trim() || null,
+      belt: $('#belt').value,
+      stripes: Number($('#stripes').value),
+      bio: $('#bio').value.trim() || null,
+      is_private: p.is_minor ? true : $('#is_private').checked,
+    }).eq('id', p.id);
+    busy(btn, false, 'Save');
+    if (error) {
+      if (error.code === '23505') return setMsg('That username is taken. Try another.');
+      return setMsg(error.message);
+    }
+    render();
+  };
+}
+
+function renderProfile(p, email) {
+  root.innerHTML = `<div class="card">
+      <div class="name">${esc(p.display_name || p.username)}</div>
+      <div class="handle">@${esc(p.username)}${p.is_private ? ' · 🔒 private' : ''}</div>
+      <span class="belt ${esc(p.belt)}">${esc(p.belt)} belt${p.stripes ? ` · ${p.stripes} stripe${p.stripes > 1 ? 's' : ''}` : ''}</span>
+      ${p.bio ? `<div class="bio">${esc(p.bio)}</div>` : ''}
+    </div>
+    <button class="btn" id="edit">Edit profile</button>
+    <button class="btn ghost" id="out">Sign out</button>
+    <p class="small">Signed in as ${esc(email)}${p.role === 'admin' ? ' · admin' : ''}</p>`;
+  $('#edit').onclick = () => renderEdit(p);
+  $('#out').onclick = () => supabase.auth.signOut();
+}
+
+function friendly(error) {
+  const m = error.message || '';
+  if (/rate limit|too many|security purposes/i.test(m)) {
+    return 'Too many codes sent. Wait a few minutes and try again.';
+  }
+  return m;
+}
