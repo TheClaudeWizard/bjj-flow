@@ -1,5 +1,8 @@
-// Account tab: email-code login, age gate, profile setup/edit.
+// Account tab: email-code or password login, age gate, profile, my gyms.
 import { supabase, isConfigured } from './supabase.js';
+import { clearMe } from './state.js';
+import { mySchools } from './schools.js';
+import { pendingCount } from './admin.js';
 
 const MIN_AGE = 16;
 const AGE_BLOCK_KEY = 'bjjflow.ageBlocked';
@@ -31,9 +34,18 @@ export function initAccount(el) {
   supabase.auth.onAuthStateChange((event) => {
     // Avoid awaiting Supabase calls inside this callback (can deadlock); defer.
     if (['INITIAL_SESSION', 'SIGNED_IN', 'SIGNED_OUT'].includes(event)) {
+      clearMe();
       setTimeout(render, 0);
     }
   });
+}
+
+// Called when the Account tab is opened: refresh gyms/admin counts.
+// Skipped while logged out so a half-typed code isn't wiped.
+export async function refreshAccount() {
+  if (!root || !isConfigured) return;
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session) render();
 }
 
 async function render() {
@@ -73,7 +85,9 @@ function renderEmail() {
              autocapitalize="off" required value="${esc(pendingEmail)}">
       <button class="btn" type="submit">Send code</button>
       <div class="msg"></div>
-    </form>`;
+    </form>
+    <button class="link" id="pw">Log in with a password instead</button>`;
+  $('#pw').onclick = renderPassword;
   $('#f').onsubmit = async (e) => {
     e.preventDefault();
     const btn = $('.btn');
@@ -86,6 +100,40 @@ function renderEmail() {
     if (error) return setMsg(friendly(error));
     pendingEmail = email;
     renderCode();
+  };
+}
+
+// Optional password login (OPEN_QUESTIONS #7). Set a password from the
+// Account tab after logging in with a code once.
+function renderPassword() {
+  root.innerHTML = `<h1>Log in</h1>
+    <p class="sub">Only works if you've set a password on your account.</p>
+    <form id="f">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" inputmode="email"
+             autocapitalize="off" required value="${esc(pendingEmail)}">
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button class="btn" type="submit">Log in</button>
+      <div class="msg"></div>
+    </form>
+    <button class="link" id="code">Email me a code instead</button>`;
+  $('#code').onclick = renderEmail;
+  $('#f').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('.btn');
+    pendingEmail = $('#email').value.trim().toLowerCase();
+    busy(btn, true, 'Logging in…');
+    const { error } = await supabase.auth.signInWithPassword({
+      email: pendingEmail, password: $('#password').value,
+    });
+    busy(btn, false, 'Log in');
+    if (error) {
+      return setMsg(/invalid login/i.test(error.message)
+        ? "Wrong email or password. No password yet? Use 'Email me a code instead'."
+        : friendly(error));
+    }
+    // onAuthStateChange(SIGNED_IN) re-renders.
   };
 }
 
@@ -210,7 +258,8 @@ function renderEdit(p, first = false) {
   };
 }
 
-function renderProfile(p, email) {
+async function renderProfile(p, email) {
+  const isAdmin = p.role === 'admin';
   root.innerHTML = `<div class="card">
       <div class="name">${esc(p.display_name || p.username)}</div>
       <div class="handle">@${esc(p.username)}${p.is_private ? ' · 🔒 private' : ''}</div>
@@ -218,10 +267,49 @@ function renderProfile(p, email) {
       ${p.bio ? `<div class="bio">${esc(p.bio)}</div>` : ''}
     </div>
     <button class="btn" id="edit">Edit profile</button>
+    ${isAdmin ? '<h2>Admin</h2><div class="menu"><a href="#/admin">Review gyms <span id="pending" class="pill gold" hidden></span></a></div>' : ''}
+    <h2>My gyms</h2>
+    <div id="gyms"><p class="small left">Loading…</p></div>
+    ${p.is_minor ? '' : '<div class="menu"><a href="#/submit">+ Add your gym</a></div>'}
+    <h2>Password (optional)</h2>
+    <p class="sub">Set one to log in without waiting for an email code.</p>
+    <form id="pwf">
+      <input type="email" autocomplete="username" value="${esc(email)}" hidden>
+      <label for="np">New password</label>
+      <input id="np" type="password" autocomplete="new-password" minlength="8" required>
+      <button class="btn ghost" type="submit">Save password</button>
+      <div class="msg"></div>
+    </form>
     <button class="btn ghost" id="out">Sign out</button>
-    <p class="small">Signed in as ${esc(email)}${p.role === 'admin' ? ' · admin' : ''}</p>`;
+    <p class="small">Signed in as ${esc(email)}${isAdmin ? ' · admin' : ''}</p>`;
   $('#edit').onclick = () => renderEdit(p);
   $('#out').onclick = () => supabase.auth.signOut();
+  $('#pwf').onsubmit = async (e) => {
+    e.preventDefault();
+    const pw = $('#np').value;
+    if (pw.length < 8) return setMsg('Use at least 8 characters.');
+    const btn = e.target.querySelector('.btn');
+    busy(btn, true, 'Saving…');
+    const { error } = await supabase.auth.updateUser({ password: pw });
+    busy(btn, false, 'Save password');
+    if (error) return setMsg(friendly(error));
+    $('#np').value = '';
+    setMsg('Password saved. Next time, tap "Log in with a password instead".', 'ok');
+  };
+
+  const [gyms, pending] = await Promise.all([
+    mySchools().catch(() => []),
+    isAdmin ? pendingCount().catch(() => 0) : 0,
+  ]);
+  const gymsEl = $('#gyms');
+  if (!gymsEl) return; // screen changed while loading
+  const label = { pending: 'pending review', rejected: 'not approved', suspended: 'suspended' };
+  gymsEl.innerHTML = gyms.length
+    ? `<div class="menu">${gyms.map((g) => `<a href="#/school/${g.school.id}">${esc(g.school.name)}
+        <span class="small">${esc(g.status === 'requested' ? 'request sent' : g.role)}${label[g.school.status] ? ` · ${label[g.school.status]}` : ''}</span></a>`).join('')}</div>`
+    : '<p class="sub">None yet. Find your gym on the Map tab and tap "Request to join".</p>';
+  const pend = $('#pending');
+  if (pend && pending) { pend.hidden = false; pend.textContent = `${pending} waiting`; }
 }
 
 function friendly(error) {

@@ -52,17 +52,20 @@ Small SQL functions so every rule reads the same way:
 `name`, `slug`, `owner_id`, `description`, `logo_path`, `address`, `city`, `state`, `zip`, `lat`, `lng`, `phone`, `website`, `instagram`, `status` (pending | verified | rejected | suspended), `verification_notes`, `verified_at`, `verified_by`, `roster_visibility` (staff_only | members), `stripe_account_id` *(Phase 4, empty until then)*
 - **Read:** everyone (even logged out) sees **verified** schools. Owners see their own pending/rejected school. Admin sees all.
 - **Insert:** any signed-in adult can submit a school, which starts as `pending`.
-- **Update:** staff can edit profile fields. Only admin can change `status`, `verified_*` or `stripe_account_id`.
+- **Update:** staff can edit profile fields. Only admin can change `status`, `verified_*` or `stripe_account_id`, through `admin_set_school_status()`, which also writes `admin_actions`. `admin_set_founding()` adds or cancels the manual School grant.
+- Logged-out visitors get column grants on the public fields only (not `owner_id`, `verification_notes`, `verified_by`, `roster_visibility`, `stripe_account_id`).
 
 ### `school_members` (people *with accounts* who belong to a school)
 `school_id`, `user_id`, `role` (member | coach | owner), `status` (requested | active | removed)
 - **Read:** staff see all members of their school. Members see other *active adult* members only if `roster_visibility = members`. You always see your own row.
 - **Insert:** a user can *request* to join (status `requested`, role `member`). Staff can add people.
-- **Update:** staff approve, remove or change roles. Only an owner can create another owner.
+- **Update:** staff approve, remove or change roles. Only an owner can create another owner. The school's original owner can't be demoted or removed (trigger).
+- *Phase 1:* names come from the `school_people(school)` function (username, display name, belt, role, status), since `profiles` is still own-row-only. Staff can't add people by username yet: members request to join and staff approve.
 
 ### `roster_entries` (the gym's actual student list, including kids with **no account**)
 `school_id`, `display_name` (e.g., "Maya R."), `belt`, `stripes`, `is_minor`, `linked_user_id` (nullable), `guardian_name`, `guardian_email`, `guardian_phone`, `notes`, `active`
-- **Read/write:** **staff of that school only** (plus admin). Never public, never visible to other members.
+- **Read/write:** **staff of that school only** (plus admin read). Never public, never visible to other members.
+- `belt` also allows kids' belts (grey, yellow, orange, green). A `linked_user_id` must be a member of the same school.
 - Phase 4: this is who dues get billed for. The guardian is the payer for kids.
 
 ### `classes` (weekly schedule)

@@ -1,24 +1,113 @@
-// App shell: bottom tabs + service worker.
-import { initAccount } from './auth.js';
+// App shell: bottom tabs, a simple #/hash router for full-screen views,
+// and the service worker.
+import { initAccount, refreshAccount } from './auth.js';
+import { showMap, invalidateMap } from './map.js';
+import { submitView, schoolView, editView } from './schools.js';
+import { scheduleView, openMatsView, membersView, rosterView } from './staff.js';
+import { adminView } from './admin.js';
+
+// Bump on every deploy so you can see which version the phone is running.
+const APP_VERSION = '0.1.0';
 
 const TAB_KEY = 'bjjflow.tab';
+const TABS = ['notebook', 'map', 'account'];
 const frame = document.getElementById('classic-frame');
+const viewPage = document.getElementById('page-view');
+const viewRoot = document.getElementById('view-root');
+const viewTitle = document.getElementById('view-title');
+let currentTab = 'notebook';
 
 function showTab(name) {
+  if (!TABS.includes(name)) name = 'notebook';
+  currentTab = name;
   document.querySelectorAll('.page').forEach((p) => { p.hidden = p.id !== `page-${name}`; });
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
   // Load the old app only the first time the Notebook tab is opened.
   if (name === 'notebook' && !frame.src) frame.src = 'classic/index.html';
+  if (name === 'map') showMap();
+  if (name === 'account') refreshAccount();
   localStorage.setItem(TAB_KEY, name);
 }
 
-document.querySelectorAll('.tab').forEach((t) => { t.onclick = () => showTab(t.dataset.tab); });
-showTab(localStorage.getItem(TAB_KEY) || 'notebook');
+// ── Router ────────────────────────────────────────────────────
+// Each route: [pattern, view function, parent route for the Back button].
+const toSchool = (id) => `#/school/${id}`;
+const ROUTES = [
+  [/^#\/submit$/, submitView, () => ''],
+  [/^#\/admin$/, adminView, () => ''],
+  [/^#\/school\/([0-9a-f-]{36})$/, schoolView, () => ''],
+  [/^#\/school\/([0-9a-f-]{36})\/edit$/, editView, toSchool],
+  [/^#\/school\/([0-9a-f-]{36})\/schedule$/, scheduleView, toSchool],
+  [/^#\/school\/([0-9a-f-]{36})\/openmats$/, openMatsView, toSchool],
+  [/^#\/school\/([0-9a-f-]{36})\/members$/, membersView, toSchool],
+  [/^#\/school\/([0-9a-f-]{36})\/roster$/, rosterView, toSchool],
+];
 
+let seq = 0;            // bumps on every render, so slow old loads don't overwrite new screens
+let stack = [];         // hashes visited, so Back returns where you came from
+let replacing = false;
+let parent = '';
+
+function closeView() {
+  history.pushState(null, '', location.pathname + location.search);
+  route();
+}
+
+function route() {
+  const hash = location.hash;
+  const match = ROUTES.map(([re, view, up]) => [hash.match(re), view, up]).find(([m]) => m);
+  if (!match) {
+    stack = [];
+    viewPage.hidden = true;
+    invalidateMap();
+    showTab(currentTab);
+    return;
+  }
+  if (replacing) { stack[stack.length - 1] = hash; replacing = false; }
+  else if (stack[stack.length - 2] === hash) stack.pop();
+  else if (stack[stack.length - 1] !== hash) stack.push(hash);
+
+  const [m, view, up] = match;
+  const params = m.slice(1);
+  parent = up(...params);
+  const my = ++seq;
+  const ctx = {
+    alive: () => my === seq,
+    title: (t) => { if (my === seq) viewTitle.textContent = t; },
+    reload: () => route(),
+    go: (h, { replace = false } = {}) => {
+      if (replace) { replacing = true; location.replace(h); } else location.hash = h;
+    },
+    tab: (name) => { currentTab = name; closeView(); },
+  };
+  document.querySelectorAll('.page').forEach((p) => { if (p !== viewPage) p.hidden = true; });
+  viewPage.hidden = false;
+  viewPage.scrollTop = 0;
+  viewRoot.innerHTML = '<p class="sub">Loading…</p>';
+  view(viewRoot, params, ctx).catch((e) => {
+    console.error(e);
+    if (my === seq) viewRoot.innerHTML = '<p class="sub">Something went wrong loading this screen. Check your connection and try again.</p>';
+  });
+}
+
+document.getElementById('view-back').onclick = () => {
+  if (stack.length > 1) history.back();
+  else if (parent) { replacing = true; location.replace(parent); }
+  else closeView();
+};
+
+document.querySelectorAll('.tab').forEach((t) => {
+  t.onclick = () => {
+    currentTab = t.dataset.tab;
+    if (location.hash) closeView(); else showTab(currentTab);
+  };
+});
+
+window.addEventListener('hashchange', route);
+currentTab = localStorage.getItem(TAB_KEY) || 'notebook';
 initAccount(document.getElementById('account-root'));
+route();
 
-// Bump on every deploy so you can see which version the phone is running.
-const APP_VERSION = '0.0.3';
 document.getElementById('app-version').textContent = `Version ${APP_VERSION}`;
 
 if ('serviceWorker' in navigator) {
