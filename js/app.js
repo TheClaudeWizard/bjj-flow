@@ -18,7 +18,7 @@ showTab(localStorage.getItem(TAB_KEY) || 'notebook');
 initAccount(document.getElementById('account-root'));
 
 // Bump on every deploy so you can see which version the phone is running.
-const APP_VERSION = '0.0.2';
+const APP_VERSION = '0.0.3';
 document.getElementById('app-version').textContent = `Version ${APP_VERSION}`;
 
 if ('serviceWorker' in navigator) {

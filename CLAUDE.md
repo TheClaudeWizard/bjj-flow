@@ -19,7 +19,7 @@ Read `/docs` before doing anything: PLAN.md, DATA_MODEL.md, FEATURES.md, ROADMAP
 
 ## Current app facts
 - Phase 0 (in progress, 2026-12-12): `index.html` is the app shell (bottom tabs: Notebook | Account) + `js/` modules + `manifest.webmanifest` + `sw.js`. Supabase keys are in `js/config.js`.
-- `classic/index.html` is the old single-file app (canvas flowchart, journal, calendar). It's shown in the Notebook tab in an iframe. All state is in memory and seeded with demo data on load.
+- `classic/index.html` is the old single-file app (canvas flowchart, journal, calendar). It's shown in the Notebook tab in an iframe. It is copied from branch `claude/load-bjj-index-file-bxv93` (the iPhone-redesigned version that was live on Pages), NOT from old `main`. All state is in memory and seeded with demo data on load.
 - Save and load in the classic app work only through a downloaded `bjj-flowchart.bjjflow` JSON file: `{version:3, nodes, edges, groups, journal, calEvents, idSeq}`.
 - Service worker is network-first with `cache: 'no-cache'`, so deploys show up on the next launch. Bump `APP_VERSION` in `js/app.js` every deploy. Bump `CACHE` in `sw.js` only when the SHELL file list changes.
 - OPEN_QUESTIONS are decided (recommendations accepted). Still unanswered: #10, how many people use the app besides Craig.
