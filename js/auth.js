@@ -3,6 +3,9 @@ import { supabase, isConfigured } from './supabase.js';
 import { clearMe } from './state.js';
 import { mySchools } from './schools.js';
 import { pendingCount } from './admin.js';
+import { prepareAvatar, uploadBlob, removeFiles } from './media.js';
+import { avatar } from './posts.js';
+import { pendingRequests } from './social.js';
 
 const MIN_AGE = 16;
 const AGE_BLOCK_KEY = 'bjjflow.ageBlocked';
@@ -212,6 +215,8 @@ function renderEdit(p, first = false) {
     `<option value="${n}" ${p.stripes === n ? 'selected' : ''}>${n}</option>`).join('');
   root.innerHTML = `<h1>${first ? 'Set up your profile' : 'Edit profile'}</h1>
     <p class="sub">${first ? 'Pick a username. You can change all of this later.' : ''}</p>
+    ${first ? '' : `<div class="av-edit">${avatar(p, 72)}
+      <label class="btn ghost file-btn">Change photo<input id="avpick" type="file" accept="image/*" hidden></label></div>`}
     <form id="f">
       <label for="username">Username</label>
       <input id="username" autocapitalize="off" autocorrect="off" spellcheck="false"
@@ -232,6 +237,26 @@ function renderEdit(p, first = false) {
     </form>
     ${first ? '' : '<button class="btn ghost" id="cancel">Cancel</button>'}`;
   if (!first) $('#cancel').onclick = render;
+  // Profile photo: square-cropped to 400px on the phone, then uploaded.
+  $('#avpick')?.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const lbl = root.querySelector('.av-edit .file-btn');
+    lbl.firstChild.textContent = 'Uploading…';
+    try {
+      const path = await uploadBlob('avatars', p.id, await prepareAvatar(file));
+      const { error } = await supabase.from('profiles').update({ avatar_path: path }).eq('id', p.id);
+      if (error) throw error;
+      if (p.avatar_path) removeFiles('avatars', [p.avatar_path]).catch(() => {});
+      p.avatar_path = path;
+      clearMe();
+      root.querySelector('.av-edit .avatar').outerHTML = avatar(p, 72);
+      lbl.firstChild.textContent = 'Change photo';
+    } catch (err) {
+      lbl.firstChild.textContent = 'Change photo';
+      setMsg(friendly(err));
+    }
+  });
   $('#username').oninput = (e) => { e.target.value = e.target.value.toLowerCase(); };
   $('#f').onsubmit = async (e) => {
     e.preventDefault();
@@ -254,6 +279,7 @@ function renderEdit(p, first = false) {
       if (error.code === '23505') return setMsg('That username is taken. Try another.');
       return setMsg(error.message);
     }
+    clearMe();
     render();
   };
 }
@@ -261,12 +287,20 @@ function renderEdit(p, first = false) {
 async function renderProfile(p, email) {
   const isAdmin = p.role === 'admin';
   root.innerHTML = `<div class="card">
+      <div class="prof-top">${avatar(p, 56)}<div>
       <div class="name">${esc(p.display_name || p.username)}</div>
-      <div class="handle">@${esc(p.username)}${p.is_private ? ' · 🔒 private' : ''}</div>
+      <div class="handle">@${esc(p.username)}${p.is_private ? ' · 🔒 private' : ''}</div></div></div>
       <span class="belt ${esc(p.belt)}">${esc(p.belt)} belt${p.stripes ? ` · ${p.stripes} stripe${p.stripes > 1 ? 's' : ''}` : ''}</span>
       ${p.bio ? `<div class="bio">${esc(p.bio)}</div>` : ''}
     </div>
     <button class="btn" id="edit">Edit profile</button>
+    <h2>People</h2>
+    <div class="menu">
+      <a href="#/u/${esc(p.username)}">My profile &amp; posts</a>
+      <a href="#/search">Find people</a>
+      <a href="#/requests">Follow requests <span id="reqs" class="pill gold" hidden></span></a>
+      <a href="#/blocked">Blocked accounts</a>
+    </div>
     ${isAdmin ? '<h2>Admin</h2><div class="menu"><a href="#/admin">Review gyms <span id="pending" class="pill gold" hidden></span></a></div>' : ''}
     <h2>My gyms</h2>
     <div id="gyms"><p class="small left">Loading…</p></div>
@@ -297,10 +331,13 @@ async function renderProfile(p, email) {
     setMsg('Password saved. Next time, tap "Log in with a password instead".', 'ok');
   };
 
-  const [gyms, pending] = await Promise.all([
+  const [gyms, pending, reqs] = await Promise.all([
     mySchools().catch(() => []),
     isAdmin ? pendingCount().catch(() => 0) : 0,
+    pendingRequests(p.id).catch(() => 0),
   ]);
+  const reqEl = $('#reqs');
+  if (reqEl && reqs) { reqEl.hidden = false; reqEl.textContent = String(reqs); }
   const gymsEl = $('#gyms');
   if (!gymsEl) return; // screen changed while loading
   const label = { pending: 'pending review', rejected: 'not approved', suspended: 'suspended' };

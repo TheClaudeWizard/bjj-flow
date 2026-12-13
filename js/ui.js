@@ -89,3 +89,41 @@ export function errorBox(what, error) {
   const code = error?.code ? ` (code ${error.code})` : '';
   return `<div class="banner err">Couldn't load ${esc(what)}: ${esc(friendlyError(error))}${esc(code)}</div>`;
 }
+
+// "3m", "2h", "5d", then a date.
+export function timeAgo(iso) {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return 'now';
+  if (s < 3600) return `${Math.floor(s / 60)}m`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h`;
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)}d`;
+  return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
+// A bottom action sheet. items: [{label, value, danger}]. Resolves to value or null.
+export function sheet(items, title = '') {
+  return new Promise((resolve) => {
+    const el = document.createElement('div');
+    el.className = 'sheet-wrap';
+    el.innerHTML = `<div class="sheet">
+      ${title ? `<div class="sheet-title">${esc(title)}</div>` : ''}
+      ${items.map((it, i) => `<button data-i="${i}" class="${it.danger ? 'red' : ''}">${esc(it.label)}</button>`).join('')}
+      <button data-i="-1" class="sheet-cancel">Cancel</button></div>`;
+    const done = (v) => { el.remove(); resolve(v); };
+    el.onclick = (e) => {
+      const b = e.target.closest('button');
+      if (b) done(b.dataset.i === '-1' ? null : items[Number(b.dataset.i)].value);
+      else if (e.target === el) done(null);
+    };
+    document.body.appendChild(el);
+  });
+}
+
+// Full-screen photo. Tap anywhere to close.
+export function viewPhoto(src) {
+  const el = document.createElement('div');
+  el.className = 'viewer';
+  el.innerHTML = `<img src="${esc(src)}" alt="">`;
+  el.onclick = () => el.remove();
+  document.body.appendChild(el);
+}

@@ -25,7 +25,8 @@ Small SQL functions so every rule reads the same way:
 ### `profiles` (one per account; `id` = Supabase auth user id)
 `username` (unique), `display_name`, `avatar_path`, `bio`, `belt` (white…black), `stripes`, `is_private` (bool), `is_minor` (bool, set from birthdate), `role` (user | admin), `banned_at`, `ban_reason`
 - **Read:** anyone signed in sees the basics (username, display name, avatar, belt) unless blocked. Bio and posts follow `can_see_profile`. Minors' profiles are never shown in search or suggestions.
-  - *Phase 0 (migration 0001):* you read only your own row (admin reads all). The wider read rule lands with `follows`/`blocks` in Phase 2.
+  - *Phase 0 (migration 0001):* you read only your own row (admin reads all).
+  - *Phase 2 (0010):* `profiles` stays own-row-only; others are read through the `profile_cards` view (id, username, display name, avatar, belt, stripes, is_private, and bio only if `can_see_profile`). It hides blocked and banned people, and minors unless you follow each other. Minors are always `is_private` (trigger).
 - **Write:** you update your own row. You can't change `role`, `is_minor` or `banned_at` (only admin or server code can). This is enforced with column privileges: signed-in users may update only `username`, `display_name`, `bio`, `belt`, `stripes`, `is_private`.
 - Rows are created automatically by a trigger when someone signs up (empty `username` until they finish setup).
 - `username` must match `^[a-z0-9_]{3,20}$`. `belt` is white…black. `stripes` is 0–6.
@@ -82,10 +83,11 @@ Small SQL functions so every rule reads the same way:
 ## Social
 
 ### `posts`
-`author_id`, `school_id` (set when posted *as* a school), `body`, `visibility` (public | followers | school), `removed_at`, `removed_by`, `removed_reason`, `deleted_at`
+`author_id`, `school_id` (set when posted *as* a school), `body`, `visibility` (public | followers | school), `like_count`, `comment_count` (trigger-maintained), `removed_at`, `removed_by`, `removed_reason`
 - **Read:** not removed or deleted, not blocked, and: `public` → anyone signed in. `followers` → accepted followers. `school` → members of that school. Admin sees everything, including removed posts.
 - **Insert:** as yourself, not banned, within daily limits (a trigger counts your posts today). Posting with `school_id` requires being staff of a verified school.
-- **Update/Delete:** the author can edit or soft-delete. Admin can set `removed_*`.
+- **Update/Delete:** the author can edit the body or delete the post (hard delete; the app removes the files first). Admin sets `removed_*` (Phase 2c).
+- A private person's `public` posts are still followers-only. `school` visibility needs `school_id`; school posts are `public` or `school`. Limit: 20 posts per 24 hours.
 - **Minors:** posts by minors are forced to `followers` visibility by a trigger.
 
 ### `media`

@@ -5,12 +5,15 @@ import { showMap, invalidateMap } from './map.js';
 import { submitView, schoolView, editView } from './schools.js';
 import { scheduleView, openMatsView, membersView, rosterView } from './staff.js';
 import { adminView } from './admin.js';
+import { showFeed } from './feed.js';
+import { composeView } from './compose.js';
+import { profileView, postView, searchView, requestsView, blockedView } from './social.js';
 
 // Bump on every deploy so you can see which version the phone is running.
-const APP_VERSION = '0.1.1';
+const APP_VERSION = '0.2.0';
 
 const TAB_KEY = 'bjjflow.tab';
-const TABS = ['notebook', 'map', 'account'];
+const TABS = ['feed', 'map', 'notebook', 'account'];
 const frame = document.getElementById('classic-frame');
 const viewPage = document.getElementById('page-view');
 const viewRoot = document.getElementById('view-root');
@@ -25,6 +28,7 @@ function showTab(name) {
   // Load the old app only the first time the Notebook tab is opened.
   if (name === 'notebook' && !frame.src) frame.src = 'classic/index.html';
   if (name === 'map') showMap();
+  if (name === 'feed') showFeed();
   if (name === 'account') refreshAccount();
   localStorage.setItem(TAB_KEY, name);
 }
@@ -35,6 +39,12 @@ const toSchool = (id) => `#/school/${id}`;
 const ROUTES = [
   [/^#\/submit$/, submitView, () => ''],
   [/^#\/admin$/, adminView, () => ''],
+  [/^#\/compose(?:\/([0-9a-f-]{36}))?$/, composeView, () => ''],
+  [/^#\/post\/([0-9a-f-]{36})$/, postView, () => ''],
+  [/^#\/u\/([a-z0-9_]{3,20})$/, profileView, () => ''],
+  [/^#\/search$/, searchView, () => ''],
+  [/^#\/requests$/, requestsView, () => ''],
+  [/^#\/blocked$/, blockedView, () => ''],
   [/^#\/school\/([0-9a-f-]{36})$/, schoolView, () => ''],
   [/^#\/school\/([0-9a-f-]{36})\/edit$/, editView, toSchool],
   [/^#\/school\/([0-9a-f-]{36})\/schedule$/, scheduleView, toSchool],
@@ -104,7 +114,7 @@ document.querySelectorAll('.tab').forEach((t) => {
 });
 
 window.addEventListener('hashchange', route);
-currentTab = localStorage.getItem(TAB_KEY) || 'notebook';
+currentTab = localStorage.getItem(TAB_KEY) || 'feed';
 initAccount(document.getElementById('account-root'));
 route();
 
