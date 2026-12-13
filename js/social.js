@@ -157,12 +157,11 @@ export async function searchView(root, _p, ctx) {
   const res = root.querySelector('#res');
   let t = null, seqN = 0;
   const run = async () => {
-    const term = q.value.trim().replace(/[%_,()*]/g, '');
+    const term = q.value.trim();
     if (term.length < 2) { res.innerHTML = '<p class="small left">Type at least 2 letters.</p>'; return; }
     const my = ++seqN;
-    const { data, error } = await supabase.from('profile_cards')
-      .select('id,username,display_name,avatar_path,belt,stripes,is_private')
-      .or(`username.ilike."${term.toLowerCase()}%",display_name.ilike."%${term}%"`).order('username').limit(25);
+    // search_profiles (0015) never returns minors, blocked or banned people.
+    const { data, error } = await supabase.rpc('search_profiles', { q: term });
     if (my !== seqN || !ctx.alive()) return;
     if (error) { res.innerHTML = errorBox('search results', error); return; }
     res.innerHTML = data.length ? data.map((c) => `<a class="item" href="#/u/${esc(c.username)}">${avatar(c, 40)}

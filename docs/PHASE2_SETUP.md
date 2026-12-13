@@ -4,7 +4,7 @@ Phase 2 ships in 3 parts. Each one: run its SQL, merge its PR, test.
 
 | Part | What | SQL files |
 |---|---|---|
-| **2a** | Follows, blocks, private profiles, posts with photos, likes, comments, profile photos | `0009`–`0014` |
+| **2a** | Follows, blocks, private profiles, posts with photos, likes, comments, profile photos | `0009`–`0015` |
 | 2b | Video upload + playback | (coming) |
 | 2c | Reports, admin moderation queue, ad slots | (coming) |
 
@@ -14,7 +14,7 @@ We stay on the **Supabase free tier** for now: 1 GB of file storage, 5 GB of dow
 
 ## Part 2a
 
-### Step 1. Run the 6 SQL files (in order, once each)
+### Step 1. Run the 7 SQL files (in order, once each)
 
 Same as Phase 1. For each file: open the raw link → press and hold → **Select All** → **Copy**. Supabase → ☰ → **SQL Editor** → **+** → press and hold → **Paste** → **Run**. If it warns about a "destructive operation", tap **Run this query**. You want **Success. No rows returned.**
 
@@ -26,6 +26,9 @@ Same as Phase 1. For each file: open the raw link → press and hold → **Selec
 | 4 | [0012_likes_comments.sql](https://raw.githubusercontent.com/theclaudewizard/bjj-flow/claude/gracious-dirac-v4vp6i/supabase/migrations/0012_likes_comments.sql) | Likes + comments |
 | 5 | [0013_media.sql](https://raw.githubusercontent.com/theclaudewizard/bjj-flow/claude/gracious-dirac-v4vp6i/supabase/migrations/0013_media.sql) | Photos on posts |
 | 6 | [0014_storage.sql](https://raw.githubusercontent.com/theclaudewizard/bjj-flow/claude/gracious-dirac-v4vp6i/supabase/migrations/0014_storage.sql) | File buckets + upload rules |
+| 7 | [0015_profile_cards_hardening.sql](https://raw.githubusercontent.com/theclaudewizard/bjj-flow/claude/gracious-dirac-v4vp6i/supabase/migrations/0015_profile_cards_hardening.sql) | Locks down the people list; search never shows minors |
+
+Already ran 0009–0014 before 0015 existed? Just run 0015 now. It's safe either way.
 
 **If one errors:** stop and screenshot the red text. Don't re-run it.
 
