@@ -2,6 +2,7 @@
 import { supabase } from './supabase.js';
 import { me, isReady } from './state.js';
 import { geocode, pinPicker } from './geo.js';
+import { postsQuery, loadPosts, renderPosts } from './posts.js';
 import {
   esc, setMsg, busy, friendlyError, formData, blank, safeUrl,
   DAYS, KINDS, GI_NOGI, fmtTime, fmtWhen, fmtFee, options,
@@ -213,12 +214,15 @@ export async function schoolView(root, [id], ctx) {
           <div class="small left">${esc([KINDS[c.kind], c.instructor].filter(Boolean).join(' · '))}</div></div></div>`).join('')}
       </div>`).join('') : '<p class="sub">No classes posted.</p>'}
 
+    ${user ? '<h2>Posts</h2><div id="gposts"><p class="small left">Loading…</p></div>' : ''}
+
     <div id="join"></div>
     ${isStaff ? `<h2>Staff tools</h2>
       ${!canPublish ? `<p class="sub">${s.status !== 'verified'
         ? 'Schedule and open mats unlock once the gym is verified.'
         : 'Schedule and open mats need the School plan. Founding gyms get it free during the beta.'}</p>` : ''}
       <div class="menu">
+        ${s.status === 'verified' ? `<a href="#/compose/${id}">Post as the gym</a>` : ''}
         <a href="#/school/${id}/edit">Edit gym details</a>
         ${canPublish ? `<a href="#/school/${id}/schedule">Class schedule</a><a href="#/school/${id}/openmats">Open mats</a>` : ''}
         <a href="#/school/${id}/members">Members &amp; join requests</a>
@@ -231,6 +235,16 @@ export async function schoolView(root, [id], ctx) {
       </div>` : ''}`;
 
   renderJoin(root.querySelector('#join'), { s, user, profile, mine, ctx, id });
+
+  // The gym's own posts (public ones, plus members-only if you're a member).
+  if (user) {
+    const { posts, error } = await loadPosts(postsQuery().eq('school_id', id).limit(10));
+    const el = root.querySelector('#gposts');
+    if (!ctx.alive() || !el) return;
+    if (error) el.innerHTML = errorBox('gym posts', error);
+    else if (!posts.length) el.innerHTML = '<p class="sub">No posts yet.</p>';
+    else renderPosts(el, posts);
+  }
 }
 
 function renderJoin(el, { s, user, profile, mine, ctx, id }) {

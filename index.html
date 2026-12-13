@@ -16,6 +16,24 @@
 </head>
 <body>
   <main id="pages">
+    <section id="page-feed" class="page" hidden>
+      <div id="feed-gate" class="account" hidden></div>
+      <div id="feed-main">
+        <header class="feedbar">
+          <div class="seg"><button data-mode="following">Following</button><button data-mode="discover">Discover</button></div>
+          <a class="iconbtn" href="#/search" aria-label="Find people">🔍</a>
+          <button class="iconbtn" id="feed-refresh" aria-label="Refresh">↻</button>
+        </header>
+        <div id="feed-scroll">
+          <div class="feed account">
+            <div id="feed-list"></div>
+            <div id="feed-status"></div>
+            <div id="feed-sentinel"></div>
+          </div>
+        </div>
+        <a class="fab right" href="#/compose">+ Post</a>
+      </div>
+    </section>
     <section id="page-notebook" class="page" hidden>
       <iframe id="classic-frame" title="BJJ Flow notebook"></iframe>
     </section>
@@ -47,8 +65,9 @@
   </main>
 
   <nav id="tabbar">
-    <button class="tab" data-tab="notebook"><span class="tab-ico">⬡</span>Notebook</button>
+    <button class="tab" data-tab="feed"><span class="tab-ico">🏠</span>Feed</button>
     <button class="tab" data-tab="map"><span class="tab-ico">📍</span>Map</button>
+    <button class="tab" data-tab="notebook"><span class="tab-ico">⬡</span>Notebook</button>
     <button class="tab" data-tab="account"><span class="tab-ico">👤</span>Account</button>
   </nav>
 
