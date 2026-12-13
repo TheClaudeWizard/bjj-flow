@@ -5,7 +5,7 @@ import { supabase } from './supabase.js';
 import { me } from './state.js';
 import {
   esc, setMsg, busy, friendlyError, formData, blank, options, cap,
-  DAYS, KINDS, GI_NOGI, BELTS, KID_BELTS, fmtTime, fmtWhen, fmtFee,
+  DAYS, KINDS, GI_NOGI, BELTS, KID_BELTS, fmtTime, fmtWhen, fmtFee, matOver,
 } from './ui.js';
 
 async function schoolName(id) {
@@ -90,22 +90,28 @@ export async function scheduleView(root, [id], ctx) {
 // ── #/school/:id/openmats ─────────────────────────────────────
 export async function openMatsView(root, [id], ctx) {
   ctx.title('Open mats');
-  const since = new Date(Date.now() - 3 * 3600e3).toISOString();
-  const [name, { data: list, error }] = await Promise.all([
+  // Last 30 days too, so staff can see (and delete) recent past ones.
+  const since = new Date(Date.now() - 30 * 86400e3).toISOString();
+  const [name, { data: all, error }] = await Promise.all([
     schoolName(id),
     supabase.from('open_mats').select('*').eq('school_id', id).gte('starts_at', since).order('starts_at'),
   ]);
   if (!ctx.alive()) return;
   if (error) return fail(root, error);
   ctx.title(`${name}: open mats`);
+  const list = all.filter((m) => !matOver(m));
+  const past = all.filter(matOver).reverse();
+  // Default to tomorrow once this morning's 10:00 has gone by.
   const today = new Date();
+  const defDay = new Date(today);
+  if (today.getHours() >= 10) defDay.setDate(defDay.getDate() + 1);
   const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
   root.innerHTML = `
     <form id="f" class="panel">
       <h2 class="mt0">Post an open mat</h2>
       <label for="date">Date</label>
-      <input id="date" name="date" type="date" required min="${ymd(today)}" value="${ymd(today)}">
+      <input id="date" name="date" type="date" required min="${ymd(today)}" value="${ymd(defDay)}">
       <div class="row">
         <div><label for="start">Starts</label><input id="start" name="start" type="time" required value="10:00"></div>
         <div><label for="end">Ends</label><input id="end" name="end" type="time" value="12:00"></div>
@@ -118,6 +124,7 @@ export async function openMatsView(root, [id], ctx) {
       <input id="title" name="title" maxlength="60" value="Open mat">
       <label for="details">Details (optional)</label>
       <textarea id="details" name="details" maxlength="500" placeholder="All levels welcome, bring a waiver…"></textarea>
+      <p class="small left">Times are in your phone's time zone.</p>
       <button class="btn" type="submit">Post open mat</button>
       <div class="msg"></div>
     </form>
@@ -128,7 +135,11 @@ export async function openMatsView(root, [id], ctx) {
       <div class="item-acts">
         <button class="mini" data-toggle="${m.id}" data-to="${m.status === 'cancelled' ? 'scheduled' : 'cancelled'}">${m.status === 'cancelled' ? 'Restore' : 'Cancel'}</button>
         <button class="mini red" data-del="${m.id}">Delete</button>
-      </div></div>`).join('') : '<p class="sub">Nothing upcoming.</p>'}`;
+      </div></div>`).join('') : '<p class="sub">Nothing upcoming.</p>'}
+    ${past.length ? `<h2>Past 30 days</h2>${past.map((m) => `<div class="item cancelled">
+      <div class="item-main"><b>${esc(fmtWhen(m.starts_at))}</b> <span class="pill">${m.status === 'cancelled' ? 'Cancelled' : 'Ended'}</span>
+        <div class="small left">${esc([m.title, GI_NOGI[m.gi_nogi]].filter(Boolean).join(' · '))}</div></div>
+      <div class="item-acts"><button class="mini red" data-del="${m.id}">Delete</button></div></div>`).join('')}` : ''}`;
 
   root.querySelectorAll('[data-toggle]').forEach((b) => { b.onclick = async () => {
     const { error: e } = await supabase.from('open_mats').update({ status: b.dataset.to }).eq('id', b.dataset.toggle);
@@ -147,7 +158,9 @@ export async function openMatsView(root, [id], ctx) {
     // Date + time are in the phone's local time zone; the database stores UTC.
     const starts = new Date(`${f.date}T${f.start}`);
     const ends = f.end ? new Date(`${f.date}T${f.end}`) : null;
+    if (Number.isNaN(starts.getTime())) return setMsg(root, 'Pick a date and start time.');
     if (ends && ends <= starts) return setMsg(root, 'End time must be after the start.');
+    if ((ends || starts) < new Date()) return setMsg(root, "That time has already passed today. Pick a later time or another day.");
     const fee = f.fee === '' ? null : Math.round(Number(f.fee.replace('$', '')) * 100);
     if (fee != null && (Number.isNaN(fee) || fee < 0)) return setMsg(root, 'Fee should be a number, like 10.');
     busy(e.target.querySelector('.btn'), true, 'Posting…');

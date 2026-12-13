@@ -5,6 +5,7 @@ import { geocode, pinPicker } from './geo.js';
 import {
   esc, setMsg, busy, friendlyError, formData, blank, safeUrl,
   DAYS, KINDS, GI_NOGI, fmtTime, fmtWhen, fmtFee, options,
+  startOfToday, matOver, errorBox,
 } from './ui.js';
 
 // Columns logged-out visitors are allowed to read (see 0003_schools.sql).
@@ -142,7 +143,8 @@ export async function schoolView(root, [id], ctx) {
   ctx.title('Gym');
   root.innerHTML = '<p class="sub">Loading…</p>';
   const { user, profile } = await me();
-  const since = new Date(Date.now() - 3 * 3600e3).toISOString();
+  // From midnight today (phone's time zone), so today's open mats still show.
+  const since = startOfToday();
   const [sRes, cRes, oRes, tRes, mRes] = await Promise.all([
     loadSchool(id),
     supabase.from('classes').select('*').eq('school_id', id).eq('active', true)
@@ -166,6 +168,8 @@ export async function schoolView(root, [id], ctx) {
   const canPublish = isStaff && s.status === 'verified' && tRes.data === true;
   const classes = cRes.data || [];
   const mats = oRes.data || [];
+  if (tRes.error) console.error('school_has_tier', tRes.error);
+  if (mRes.error) console.error('school_members', mRes.error);
 
   const statusBanner = {
     pending: '⏳ <b>Pending review.</b> Only you (and the admin) can see this gym until it\'s verified.',
@@ -197,14 +201,14 @@ export async function schoolView(root, [id], ctx) {
     </div>
 
     <h2>Open mats</h2>
-    ${mats.length ? mats.map((m) => `<div class="item ${m.status === 'cancelled' ? 'cancelled' : ''}">
-        <div class="item-main"><b>${esc(fmtWhen(m.starts_at))}</b>${m.status === 'cancelled' ? ' <span class="pill red">Cancelled</span>' : ''}
+    ${oRes.error ? errorBox('open mats', oRes.error) : mats.length ? mats.map((m) => `<div class="item ${m.status === 'cancelled' || matOver(m) ? 'cancelled' : ''}">
+        <div class="item-main"><b>${esc(fmtWhen(m.starts_at))}</b>${m.status === 'cancelled' ? ' <span class="pill red">Cancelled</span>' : matOver(m) ? ' <span class="pill">Ended</span>' : ''}
           <div class="small left">${esc([m.title, GI_NOGI[m.gi_nogi], fmtFee(m.drop_in_fee_cents)].filter(Boolean).join(' · '))}</div>
           ${m.details ? `<div class="small left">${esc(m.details)}</div>` : ''}</div>
-      </div>`).join('') : '<p class="sub">No open mats posted.</p>'}
+      </div>`).join('') : '<p class="sub">No upcoming open mats.</p>'}
 
     <h2>Schedule</h2>
-    ${byDay.length ? byDay.map(([d, list]) => `<div class="day"><div class="day-name">${d}</div>
+    ${cRes.error ? errorBox('the schedule', cRes.error) : byDay.length ? byDay.map(([d, list]) => `<div class="day"><div class="day-name">${d}</div>
         ${list.map((c) => `<div class="item"><div class="item-main"><b>${esc(fmtTime(c.start_time))}${c.end_time ? `–${esc(fmtTime(c.end_time))}` : ''}</b> ${esc(c.title)}
           <div class="small left">${esc([KINDS[c.kind], c.instructor].filter(Boolean).join(' · '))}</div></div></div>`).join('')}
       </div>`).join('') : '<p class="sub">No classes posted.</p>'}

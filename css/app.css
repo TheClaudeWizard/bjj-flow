@@ -155,3 +155,4 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden;}
 .pop-sub{color:var(--muted);font-size:12px;}
 .pop-mat{margin-top:8px;font-size:13px;color:var(--green);}
 .pop-link{display:inline-block;margin-top:10px;color:var(--gold);font-weight:700;text-decoration:none;font-size:14px;}
+.banner.err{background:#3a1f1c;border-color:#6b2f28;color:#f2c1b8;}

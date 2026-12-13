@@ -2,7 +2,7 @@
 // No user locations are ever stored or sent: "Near me" only moves the map.
 import { supabase } from './supabase.js';
 import { loadMapLib, MAP_STYLE, HOME_CENTER, HOME_ZOOM } from './geo.js';
-import { esc, fmtWhen, GI_NOGI, fmtFee } from './ui.js';
+import { esc, fmtWhen, GI_NOGI, fmtFee, friendlyError, startOfToday, matOver } from './ui.js';
 import { PUBLIC_COLS } from './schools.js';
 
 let map, maplibregl;
@@ -24,16 +24,18 @@ async function loadData() {
   const now = Date.now();
   const [sRes, oRes] = await Promise.all([
     supabase.from('schools').select(PUBLIC_COLS).eq('status', 'verified'),
-    supabase.from('open_mats').select('id,school_id,starts_at,title,gi_nogi,drop_in_fee_cents')
+    supabase.from('open_mats').select('id,school_id,starts_at,ends_at,title,gi_nogi,drop_in_fee_cents')
       .eq('status', 'scheduled')
-      .gte('starts_at', new Date(now - 3 * 3600e3).toISOString())
+      .gte('starts_at', startOfToday())
       .lte('starts_at', new Date(now + 7 * 86400e3).toISOString())
       .order('starts_at'),
   ]);
-  if (sRes.error) throw sRes.error;
+  if (sRes.error) throw Object.assign(sRes.error, { what: 'gyms' });
+  if (oRes.error) throw Object.assign(oRes.error, { what: 'open mats' });
   schools = (sRes.data || []).filter((s) => s.lat != null && s.lng != null);
   matsBySchool = new Map();
-  for (const m of oRes.data || []) {
+  // Today's open mats that already finished don't count as "this week".
+  for (const m of (oRes.data || []).filter((x) => !matOver(x))) {
     if (!matsBySchool.has(m.school_id)) matsBySchool.set(m.school_id, []);
     matsBySchool.get(m.school_id).push(m);
   }
@@ -104,8 +106,8 @@ async function refresh({ fit = false } = {}) {
     drawMarkers();
     if (fit) fitToGyms();
   } catch (e) {
-    msg("Couldn't load gyms. Check your connection.");
-    console.warn(e);
+    msg(`Couldn't load ${e.what || 'gyms'}: ${friendlyError(e)}${e.code ? ` (code ${e.code})` : ''}`);
+    console.error(e);
   }
 }
 
