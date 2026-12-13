@@ -71,3 +71,21 @@ export function formData(form) {
 }
 
 export const blank = (v) => (v === '' || v == null ? null : v);
+
+// ── Open mat timing (all in the phone's own time zone) ───────
+// Midnight at the start of today, as an ISO string for queries.
+export function startOfToday() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.toISOString();
+}
+// An open mat is over at ends_at, or 3 hours after it starts if no end time.
+export const matEnd = (m) => new Date(m.ends_at || new Date(m.starts_at).getTime() + 3 * 3600e3);
+export const matOver = (m) => matEnd(m) < new Date();
+
+// A visible red box for a failed load, instead of silently showing nothing.
+export function errorBox(what, error) {
+  console.error(what, error);
+  const code = error?.code ? ` (code ${error.code})` : '';
+  return `<div class="banner err">Couldn't load ${esc(what)}: ${esc(friendlyError(error))}${esc(code)}</div>`;
+}

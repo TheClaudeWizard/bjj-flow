@@ -7,7 +7,7 @@ import { scheduleView, openMatsView, membersView, rosterView } from './staff.js'
 import { adminView } from './admin.js';
 
 // Bump on every deploy so you can see which version the phone is running.
-const APP_VERSION = '0.1.0';
+const APP_VERSION = '0.1.1';
 
 const TAB_KEY = 'bjjflow.tab';
 const TABS = ['notebook', 'map', 'account'];
