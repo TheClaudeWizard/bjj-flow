@@ -77,7 +77,8 @@ export const avatarUrl = (path) => (path ? publicUrl('avatars', path) : '');
 // 1-hour signed links (one request for the whole batch).
 export async function attachUrls(media) {
   const priv = media.filter((m) => m.bucket === 'media-private');
-  const paths = [...new Set(priv.flatMap((m) => [m.path, m.thumb_path]).filter(Boolean))];
+  // Videos: only the poster is signed now; the video gets its own link when tapped.
+  const paths = [...new Set(priv.flatMap((m) => (m.kind === 'video' ? [m.thumb_path] : [m.path, m.thumb_path])).filter(Boolean))];
   const signed = new Map();
   if (paths.length) {
     const { data } = await supabase.storage.from('media-private').createSignedUrls(paths, 3600);
@@ -85,7 +86,7 @@ export async function attachUrls(media) {
   }
   for (const m of media) {
     const url = (p) => (p ? (m.bucket === 'media-private' ? signed.get(p) : publicUrl(m.bucket, p)) : '');
-    m.url = url(m.path);
+    m.url = m.kind === 'video' ? '' : url(m.path);
     m.thumbUrl = url(m.thumb_path) || m.url;
   }
   return media;

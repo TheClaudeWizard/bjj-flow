@@ -5,10 +5,11 @@ import { supabase } from './supabase.js';
 import { me } from './state.js';
 import { attachUrls, avatarUrl, removeFiles } from './media.js';
 import { esc, timeAgo, sheet, viewPhoto, friendlyError } from './ui.js';
+import { playbackUrl, fmtDuration } from './video.js';
 
 export const PAGE = 20;
 const POST_COLS = 'id,author_id,school_id,body,visibility,like_count,comment_count,created_at,'
-  + 'media(id,kind,bucket,path,thumb_path,width,height,position)';
+  + 'media(id,kind,bucket,path,thumb_path,width,height,duration_s,position)';
 
 // Start a posts query; callers add filters, then pass it to loadPosts().
 export const postsQuery = () => supabase.from('posts').select(POST_COLS)
@@ -65,6 +66,40 @@ function photos(media) {
     data-full="${esc(m.url)}" alt="" loading="lazy" ${one && m.width ? `style="aspect-ratio:${m.width}/${m.height}"` : ''}>`).join('')}</div>`;
 }
 
+// Video: poster + play button only. Nothing is downloaded until you tap
+// (no autoplay, preload="none").
+function videoBox(media) {
+  const v = media.find((m) => m.kind === 'video');
+  if (!v) return '';
+  const ratio = v.width && v.height ? `aspect-ratio:${v.width}/${v.height}` : 'aspect-ratio:16/9';
+  return `<div class="vid" style="${ratio}" data-bucket="${esc(v.bucket)}" data-path="${esc(v.path)}" data-poster="${esc(v.thumbUrl)}">
+    ${v.thumbUrl ? `<img src="${esc(v.thumbUrl)}" alt="" loading="lazy">` : ''}
+    <button class="play" aria-label="Play video">▶</button>
+    ${v.duration_s ? `<span class="dur">${fmtDuration(Number(v.duration_s))}</span>` : ''}
+  </div>`;
+}
+
+async function playVideo(box) {
+  const btn = box.querySelector('.play');
+  if (btn) btn.textContent = '…';
+  try {
+    const src = await playbackUrl(box.dataset.bucket, box.dataset.path);
+    const vid = document.createElement('video');
+    vid.controls = true;
+    vid.playsInline = true;
+    vid.setAttribute('playsinline', '');
+    vid.preload = 'none';
+    if (box.dataset.poster) vid.poster = box.dataset.poster;
+    vid.src = src;
+    box.replaceChildren(vid);
+    box.classList.add('playing');
+    await vid.play().catch(() => {}); // if the phone blocks it, the ▶ in the controls still works
+  } catch (e) {
+    if (btn) btn.textContent = '▶';
+    alert(`Couldn't play this video. ${friendlyError(e)}`);
+  }
+}
+
 export function postCard(p) {
   const a = p.author;
   const who = p.school
@@ -76,6 +111,7 @@ export function postCard(p) {
     <header>${who}<button class="more" aria-label="More">⋯</button></header>
     ${p.body ? `<div class="post-body">${esc(p.body)}</div>` : ''}
     ${photos(p.media)}
+    ${videoBox(p.media)}
     <footer>
       <button class="like ${p.liked ? 'on' : ''}" aria-label="Like">${p.liked ? '♥' : '♡'} <span>${p.like_count || ''}</span></button>
       <a class="cmt" href="#/post/${p.id}">💬 <span>${p.comment_count || ''}</span></a>
@@ -93,6 +129,8 @@ export function renderPosts(el, posts, { append = false, onChange } = {}) {
     if (!card || card.dataset.wired) continue;
     card.dataset.wired = '1';
     card.querySelectorAll('.photos img').forEach((img) => { img.onclick = () => viewPhoto(img.dataset.full); });
+    const vbox = card.querySelector('.vid');
+    if (vbox) vbox.onclick = () => { if (!vbox.classList.contains('playing')) playVideo(vbox); };
     card.querySelector('.like').onclick = (e) => toggleLike(p, e.currentTarget);
     card.querySelector('.more').onclick = () => postMenu(p, card, onChange);
   }
