@@ -4,6 +4,7 @@ Read `/docs` before doing anything: PLAN.md, DATA_MODEL.md, FEATURES.md, ROADMAP
 
 ## About the owner
 - Craig is newer to backend work. Explain decisions in plain language and give exact clicks and commands (Windows / PowerShell).
+- His laptop runs **Windows PowerShell 5.1**: always add `-UseBasicParsing` to `Invoke-WebRequest` (without it, 5.1 shows a "Script Execution Risk" prompt).
 - He tests on an iPhone 11 in Safari. Every phase must end in something he can install and test there.
 - Keep it direct and informal. Skip the lectures.
 

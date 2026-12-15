@@ -95,7 +95,7 @@ If the phone can't re-encode, it uploads the original, but only if it's under 50
 
 ```powershell
 $raw = "https://raw.githubusercontent.com/theclaudewizard/bjj-flow/claude/gracious-dirac-v4vp6i/supabase/migrations"
-(Invoke-WebRequest "$raw/0016_video_limits.sql").Content | Set-Clipboard
+(Invoke-WebRequest "$raw/0016_video_limits.sql" -UseBasicParsing).Content | Set-Clipboard
 ```
 Run it, paste and run in Supabase, then do the same with `0017_video_storage.sql`.
 
@@ -132,7 +132,7 @@ Uploading failed with "timed out waiting for seeked". The app now makes the prev
 **SQL:** run [0018_video_poster_optional.sql](https://raw.githubusercontent.com/theclaudewizard/bjj-flow/claude/gracious-dirac-v4vp6i/supabase/migrations/0018_video_poster_optional.sql) once. It lets a video save without a preview image; all other limits stay.
 ```powershell
 $raw = "https://raw.githubusercontent.com/theclaudewizard/bjj-flow/claude/gracious-dirac-v4vp6i/supabase/migrations"
-(Invoke-WebRequest "$raw/0018_video_poster_optional.sql").Content | Set-Clipboard
+(Invoke-WebRequest "$raw/0018_video_poster_optional.sql" -UseBasicParsing).Content | Set-Clipboard
 ```
 Then Supabase → SQL Editor → **+** → **Ctrl+V** → **Run**. Merge the PR, fully close and reopen the app, and check that Account shows **Version 0.3.1**.
 
