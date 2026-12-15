@@ -33,7 +33,7 @@ Each phase ends with something you install and test on your iPhone 11. Rough siz
 
 ## Phase 2: Social feed + media + moderation + ads (≈4–5 weeks)
 
-**Status:** split into 3 PRs: **2a** follows/blocks/private profiles/posts with photos/likes/comments (migrations 0009–0014), **2b** video (0016–0017: per-plan limits in the database, 720p re-encode in the browser via WebCodecs/mediabunny, poster, tap to play), **2c** reports + moderation queue + ad slots. Staying on the free tier for now. Steps: [`PHASE2_SETUP.md`](PHASE2_SETUP.md).
+**Status:** split into 3 PRs: **2a** follows/blocks/private profiles/posts with photos/likes/comments (migrations 0009–0014), **2b** video (0016–0017: per-plan limits in the database, 720p re-encode in the browser via WebCodecs/mediabunny, poster, tap to play), **2c** reports + moderation queue + ad slots (0019–0022: admin deletes media files via an admin-only storage rule instead of an Edge Function; ads hidden from Member+ by the read rule). Staying on the free tier for now. Steps: [`PHASE2_SETUP.md`](PHASE2_SETUP.md).
 
 1. Migrations: `follows`, `blocks`, `posts`, `media`, `comments`, `likes`, `reports`, `ads`, `ad_stats_daily`, plus storage buckets and policies.
 2. Photo pipeline (resize + thumbnail in browser). Video pipeline (length check, WebCodecs re-encode when available, poster frame, size cap).

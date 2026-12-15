@@ -5,12 +5,13 @@ import { showMap, invalidateMap } from './map.js';
 import { submitView, schoolView, editView } from './schools.js';
 import { scheduleView, openMatsView, membersView, rosterView } from './staff.js';
 import { adminView } from './admin.js';
+import { reportsView, adsView, logView } from './moderation.js';
 import { showFeed } from './feed.js';
 import { composeView } from './compose.js';
 import { profileView, postView, searchView, requestsView, blockedView } from './social.js';
 
 // Bump on every deploy so you can see which version the phone is running.
-const APP_VERSION = '0.3.1';
+const APP_VERSION = '0.4.0';
 
 const TAB_KEY = 'bjjflow.tab';
 const TABS = ['feed', 'map', 'notebook', 'account'];
@@ -39,6 +40,9 @@ const toSchool = (id) => `#/school/${id}`;
 const ROUTES = [
   [/^#\/submit$/, submitView, () => ''],
   [/^#\/admin$/, adminView, () => ''],
+  [/^#\/admin\/reports$/, reportsView, () => ''],
+  [/^#\/admin\/ads$/, adsView, () => ''],
+  [/^#\/admin\/log$/, logView, () => ''],
   [/^#\/compose(?:\/([0-9a-f-]{36}))?$/, composeView, () => ''],
   [/^#\/post\/([0-9a-f-]{36})$/, postView, () => ''],
   [/^#\/u\/([a-z0-9_]{3,20})$/, profileView, () => ''],

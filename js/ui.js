@@ -127,3 +127,13 @@ export function viewPhoto(src) {
   el.onclick = () => el.remove();
   document.body.appendChild(el);
 }
+
+// A short message at the top of the screen that fades by itself.
+export function toast(text, ms = 2600) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.classList.add('out'), ms - 400);
+  setTimeout(() => el.remove(), ms);
+}

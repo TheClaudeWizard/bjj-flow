@@ -6,6 +6,7 @@ import { me } from './state.js';
 import { attachUrls, avatarUrl, removeFiles } from './media.js';
 import { esc, timeAgo, sheet, viewPhoto, friendlyError } from './ui.js';
 import { playbackUrl, fmtDuration } from './video.js';
+import { loadHidden, isHidden, report } from './report.js';
 
 export const PAGE = 20;
 const POST_COLS = 'id,author_id,school_id,body,visibility,like_count,comment_count,created_at,'
@@ -25,9 +26,14 @@ export async function cardsById(ids) {
 }
 
 // Run a posts query and add .author, .school, .liked, and photo URLs.
-export async function loadPosts(query) {
-  const { data: posts, error } = await query;
-  if (error) return { posts: [], error };
+// Also returns `fetched` (rows before hiding) and `oldest` (for paging),
+// because posts you reported are dropped from `posts`.
+// keepReported: the admin queue must see posts even if the admin reported them.
+export async function loadPosts(query, { keepReported = false } = {}) {
+  const { data: rows, error } = await query;
+  if (error) return { posts: [], error, fetched: 0, oldest: null };
+  await loadHidden();
+  const posts = keepReported ? rows : rows.filter((p) => !isHidden('post', p.id));
   const { user } = await me();
   const ids = posts.map((p) => p.id);
   const schoolIds = [...new Set(posts.map((p) => p.school_id).filter(Boolean))];
@@ -45,7 +51,7 @@ export async function loadPosts(query) {
     p.liked = liked.has(p.id);
     p.media = (p.media || []).sort((a, b) => a.position - b.position);
   }
-  return { posts, error: null };
+  return { posts, error: null, fetched: rows.length, oldest: rows.length ? rows[rows.length - 1].created_at : null };
 }
 
 export function avatar(card, size = 36) {
@@ -161,7 +167,8 @@ async function postMenu(p, card, onChange) {
   const mine = user && p.author_id === user.id;
   const items = mine
     ? [{ label: 'Delete post', value: 'delete', danger: true }]
-    : p.author ? [{ label: `Block @${p.author.username}`, value: 'block', danger: true }] : [];
+    : [{ label: 'Report post', value: 'report', danger: true },
+      ...(p.author ? [{ label: `Block @${p.author.username}`, value: 'block', danger: true }] : [])];
   if (!items.length) return;
   const choice = await sheet(items);
   if (choice === 'delete') {
@@ -172,6 +179,8 @@ async function postMenu(p, card, onChange) {
     onChange?.();
   } else if (choice === 'block') {
     if (await blockUser(p.author)) { card.remove(); onChange?.(); }
+  } else if (choice === 'report') {
+    if (await report('post', p.id, 'post')) card.remove();
   }
 }
 

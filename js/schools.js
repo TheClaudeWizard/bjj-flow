@@ -3,6 +3,7 @@ import { supabase } from './supabase.js';
 import { me, isReady } from './state.js';
 import { geocode, pinPicker } from './geo.js';
 import { postsQuery, loadPosts, renderPosts } from './posts.js';
+import { report } from './report.js';
 import {
   esc, setMsg, busy, friendlyError, formData, blank, safeUrl,
   DAYS, KINDS, GI_NOGI, fmtTime, fmtWhen, fmtFee, options,
@@ -217,6 +218,7 @@ export async function schoolView(root, [id], ctx) {
     ${user ? '<h2>Posts</h2><div id="gposts"><p class="small left">Loading…</p></div>' : ''}
 
     <div id="join"></div>
+    ${user && !isStaff && s.status === 'verified' ? '<button class="link red" id="repgym">Report this gym</button>' : ''}
     ${isStaff ? `<h2>Staff tools</h2>
       ${!canPublish ? `<p class="sub">${s.status !== 'verified'
         ? 'Schedule and open mats unlock once the gym is verified.'
@@ -235,6 +237,9 @@ export async function schoolView(root, [id], ctx) {
       </div>` : ''}`;
 
   renderJoin(root.querySelector('#join'), { s, user, profile, mine, ctx, id });
+  root.querySelector('#repgym')?.addEventListener('click', (e) => {
+    report('school', id, 'gym').then((ok) => { if (ok) e.target.remove(); });
+  });
 
   // The gym's own posts (public ones, plus members-only if you're a member).
   if (user) {
