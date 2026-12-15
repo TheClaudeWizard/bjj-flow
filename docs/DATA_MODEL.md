@@ -92,7 +92,11 @@ Small SQL functions so every rule reads the same way:
 
 ### `media`
 `owner_id`, `post_id`, `kind` (image | video), `bucket`, `path`, `thumb_path`, `width`, `height`, `duration_s`, `bytes`, `status` (uploading | ready | failed)
-- **Read:** same as its post. **Insert:** as yourself. A trigger enforces tier limits: Free videos ≤ 30 s and 3 videos/week. Member/School videos ≤ 60 s and 10/week. Max 4 images per post.
+- **Read:** same as its post. **Insert:** as yourself, onto your own post, with files in your own folder. A trigger enforces tier limits: Free videos ≤ 30 s and 3 videos/week. Member/School videos ≤ 60 s and 10/week. ≤ 50 MB. 1 video per post, or up to 4 images, never both. Videos need a poster (`thumb_path`).
+
+### `video_uploads` (0016)
+`user_id`, `media_id`, `duration_s`, `bytes`, `created_at`
+- The weekly video count. Written only by a trigger when a video is saved; users can read their own rows, never edit or delete them (so deleting a post doesn't refund a video).
 - **Storage buckets:**
   - `media-public`: files for `public` posts. Uploads only into your own folder (`{user_id}/…`). Size and type limits are set on the bucket.
   - `media-private`: files for followers/school posts and anything by minors. Read only through **signed URLs** that expire after 1 hour.

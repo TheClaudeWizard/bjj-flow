@@ -5,7 +5,7 @@ Phase 2 ships in 3 parts. Each one: run its SQL, merge its PR, test.
 | Part | What | SQL files |
 |---|---|---|
 | **2a** | Follows, blocks, private profiles, posts with photos, likes, comments, profile photos | `0009`–`0015` |
-| 2b | Video upload + playback | (coming) |
+| **2b** | Video upload + playback | `0016`–`0017` |
 | 2c | Reports, admin moderation queue, ad slots | (coming) |
 
 We stay on the **Supabase free tier** for now: 1 GB of file storage, 5 GB of downloads a month, 50 MB max per file. Plenty for testing. The project pauses after a week with no activity (opening the app wakes it, after a minute). Upgrade to Pro before inviting real users.
@@ -60,3 +60,64 @@ Switch accounts with Account → **Sign out** → **Log in with a password inste
 12. **(You)** On your post from step 2 → **⋯** → **Delete post** → gone. Supabase → Storage → `media-public` → your folder: the two photos (and their `_t` thumbnails) are gone.
 
 Tell me what passes and what doesn't (screenshots of any red error box help a lot).
+
+---
+
+## Part 2b: video
+
+**Rules** (enforced by the database, not just the app):
+
+| | Free | Member / School |
+|---|---|---|
+| Max length | 30 s | 60 s |
+| Videos per week | 3 | 10 |
+| Max file size | 50 MB | 50 MB |
+
+Plus: 1 video per post, and no mixing a video with photos. Deleting a post doesn't give a video back for the week. A gym owner with the founding School plan counts as Member.
+
+**What the app does with a video:**
+- It checks the length first.
+- It re-encodes to **720p at about 1.5 Mbps** on the phone, using the browser's built-in video encoder. That's about 11 MB a minute.
+- It grabs a **poster frame**.
+- It uploads with a **progress bar**.
+- In the feed you see the poster with ▶. **Nothing downloads until you tap it**, and nothing autoplays.
+
+If the phone can't re-encode, it uploads the original, but only if it's under 50 MB.
+
+### Step 1. Run 2 SQL files (in order, once each)
+
+| # | File | What it adds |
+|---|---|---|
+| 1 | [0016_video_limits.sql](https://raw.githubusercontent.com/theclaudewizard/bjj-flow/claude/gracious-dirac-v4vp6i/supabase/migrations/0016_video_limits.sql) | Per-plan video limits + weekly count |
+| 2 | [0017_video_storage.sql](https://raw.githubusercontent.com/theclaudewizard/bjj-flow/claude/gracious-dirac-v4vp6i/supabase/migrations/0017_video_storage.sql) | Buckets accept MP4/MOV up to 50 MB |
+
+**Laptop shortcut (PowerShell):** this copies a file straight to your clipboard. Then in the Supabase SQL Editor: **+** → **Ctrl+V** → **Run**.
+
+```powershell
+$raw = "https://raw.githubusercontent.com/theclaudewizard/bjj-flow/claude/gracious-dirac-v4vp6i/supabase/migrations"
+(Invoke-WebRequest "$raw/0016_video_limits.sql").Content | Set-Clipboard
+```
+Run it, paste and run in Supabase, then do the same with `0017_video_storage.sql`.
+
+**Check:** Supabase → **Storage** → `media-public` → **⋯** → **Edit bucket**. The file size limit is **50 MB**, and the allowed types include `video/mp4` and `video/quicktime`.
+
+### Step 2. Put it live
+
+Merge the Phase 2b PR → wait 2 minutes → fully close the app and reopen. Account → **Version 0.3.0**.
+
+### Step 3. Test on the iPhone
+
+Use real clips from your camera roll. Record a 15 s clip, a 45 s clip and a 55 s clip first.
+
+1. **(test_member, Free)** Feed → **+ Post** → **🎬 Video** → pick the **15 s** clip. You'll see "Checking video…", then "Optimizing video… %" with a bar. The preview shows the length and a size line:
+   - **"optimized to 720p"** means re-encoding works on the iPhone 11.
+   - **"original file"** means it fell back. Tell me which one you got.
+2. Tap **Post**. You see "Uploading video… %". The post opens with the poster, ▶ and the length. Tap it: it plays **inline with sound**. Scroll the feed: **nothing plays by itself**.
+3. **(test_member)** Pick the **45 s** clip. You get "Videos can be up to 30 seconds on your plan", and nothing uploads.
+4. **(test_member)** Post 2 more short videos (3 total). The 4th try says you've hit this week's limit, **before** uploading. Delete one of the posts and try again: still blocked. That's on purpose.
+5. **(test_owner, founding School plan = Member)** Post the **55 s** clip. It works. The composer says "up to 60 s".
+6. **(test_owner)** Post a video as **Followers only**. **(test_member, who follows them)** can play it. **(You, logged in as a non-follower)**: you're admin, so you'd see it anyway. Skip that one.
+7. Delete a video post → Supabase → Storage → that user's folder: the `.mp4` (or `.mov`) and `_poster.jpg` are gone.
+8. In Supabase → Storage, open a video file's details. A re-encoded 15 s clip should be roughly **3 MB**.
+
+Tell me what passed. Screenshot any red error, and say whether you got "optimized to 720p" or "original file".
