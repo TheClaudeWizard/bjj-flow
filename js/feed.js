@@ -4,6 +4,7 @@ import { supabase } from './supabase.js';
 import { me, isReady } from './state.js';
 import { postsQuery, loadPosts, renderPosts, infiniteScroll, PAGE } from './posts.js';
 import { errorBox } from './ui.js';
+import { insertAdAfter, AD_EVERY } from './ad-slot.js';
 
 const KEY = 'bjjflow.feedMode';
 let mode = localStorage.getItem(KEY) || 'following';
@@ -13,6 +14,7 @@ let done = false;
 let loading = false;
 let gen = 0;
 let observer = null;
+let shownCount = 0; // posts drawn since the last reload (for ad spacing)
 const $ = (id) => document.getElementById(id);
 
 async function followingFilter(user) {
@@ -43,12 +45,18 @@ async function loadPage(first) {
       q = q.eq('visibility', 'public');
     }
     if (!first && oldest) q = q.lt('created_at', oldest);
-    const { posts, error } = await loadPosts(q);
+    const { posts, error, fetched, oldest: last } = await loadPosts(q);
     if (my !== gen) return;
     if (error) { status.innerHTML = errorBox('posts', error); return; }
     renderPosts(list, posts, { append: !first, onChange: () => { loadedAt = 0; } });
-    if (posts.length) oldest = posts[posts.length - 1].created_at;
-    done = posts.length < PAGE;
+    // An ad after every 8th post. For Member/School plans the database
+    // returns no ads, so nothing is inserted.
+    for (const p of posts) {
+      shownCount += 1;
+      if (shownCount % AD_EVERY === 0) insertAdAfter(list.querySelector(`.post[data-id="${p.id}"]`));
+    }
+    if (last) oldest = last;
+    done = fetched < PAGE;
     if (first && !posts.length) {
       status.innerHTML = mode === 'following'
         ? `<p class="sub center">Nothing here yet. Follow people from <a href="#/search">Find people</a>, check <b>Discover</b>, or post something yourself.</p>`
@@ -69,6 +77,7 @@ async function reload() {
   loading = false;
   oldest = null;
   done = false;
+  shownCount = 0;
   $('feed-list').innerHTML = '';
   $('feed-status').innerHTML = '<p class="small">Loading…</p>';
   await loadPage(true);

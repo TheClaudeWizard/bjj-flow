@@ -6,7 +6,7 @@ Phase 2 ships in 3 parts. Each one: run its SQL, merge its PR, test.
 |---|---|---|
 | **2a** | Follows, blocks, private profiles, posts with photos, likes, comments, profile photos | `0009`–`0015` |
 | **2b** | Video upload + playback | `0016`–`0017` |
-| 2c | Reports, admin moderation queue, ad slots | (coming) |
+| **2c** | Reports, admin moderation queue, ad slots | `0019`–`0022` |
 
 We stay on the **Supabase free tier** for now: 1 GB of file storage, 5 GB of downloads a month, 50 MB max per file. Plenty for testing. The project pauses after a week with no activity (opening the app wakes it, after a minute). Upgrade to Pro before inviting real users.
 
@@ -139,3 +139,69 @@ Then Supabase → SQL Editor → **+** → **Ctrl+V** → **Run**. Merge the PR,
 **Retest:** the 15 s clip in the **home-screen app** and in **Safari**. The line under the preview tells you what happened:
 - "optimized to 720p" or "original file": whether re-encoding ran.
 - "· plain preview image": only if both frame grabs failed.
+
+---
+
+## Part 2c: reports, moderation, ads
+
+**What's new:**
+- **Report** in the **⋯** menu on posts, comments and profiles, and "Report this gym" at the bottom of a gym page. Pick a reason and you're done. Whatever you reported disappears for you right away. Limits: 20 reports a day, one per thing.
+- **Admin → Moderation queue:** one card per reported thing. **Child-safety reports are always at the top** (red border). Your options:
+  - **Dismiss**
+  - **Remove post**: its photo and video files are deleted first
+  - **Remove comment**
+  - **Clear bio + photo**
+  - **Suspend gym**
+  - **Ban / Unban**
+
+  Every action goes in **Admin → Audit log**, which can't be edited.
+- **Banned users** can't write anything, can't see other people's posts or profiles, and get signed out with the reason shown.
+- **Admin → Ads:** upload house or sponsor ads (image, headline, link, dates, how often). An ad shows after about every 8 posts in the feed, **to free accounts only**. The database returns no ads at all to Member or School plans. Views and taps are counted per day.
+
+Removing files: normally only the owner can delete their files. `0020` adds a storage rule that lets **only the admin** delete other people's post files and profile photos. That means no secret service key and no extra server code.
+
+### Step 1. Run 4 SQL files (in order, once each)
+
+| # | File | What it adds |
+|---|---|---|
+| 1 | [0019_reports.sql](https://raw.githubusercontent.com/theclaudewizard/bjj-flow/claude/gracious-dirac-v4vp6i/supabase/migrations/0019_reports.sql) | Reports |
+| 2 | [0020_moderation.sql](https://raw.githubusercontent.com/theclaudewizard/bjj-flow/claude/gracious-dirac-v4vp6i/supabase/migrations/0020_moderation.sql) | Remove / ban / dismiss + admin file delete |
+| 3 | [0021_banned_readers.sql](https://raw.githubusercontent.com/theclaudewizard/bjj-flow/claude/gracious-dirac-v4vp6i/supabase/migrations/0021_banned_readers.sql) | Banned users can't read others either |
+| 4 | [0022_ads.sql](https://raw.githubusercontent.com/theclaudewizard/bjj-flow/claude/gracious-dirac-v4vp6i/supabase/migrations/0022_ads.sql) | Ads, daily stats, `ads` image bucket |
+
+**PowerShell** (copies one file to the clipboard; change the file name for each):
+```powershell
+$raw = "https://raw.githubusercontent.com/theclaudewizard/bjj-flow/claude/gracious-dirac-v4vp6i/supabase/migrations"
+(Invoke-WebRequest "$raw/0019_reports.sql" -UseBasicParsing).Content | Set-Clipboard
+```
+Supabase → SQL Editor → **+** → **Ctrl+V** → **Run** → "Success". Then do `0020_moderation.sql`, `0021_banned_readers.sql` and `0022_ads.sql` the same way.
+
+**Checks:**
+- **Table Editor** shows `reports`, `ads` and `ad_stats_daily`, with no red **Unrestricted** tag.
+- **Storage** has a new public bucket called `ads`.
+
+### Step 2. Put it live
+Merge the Phase 2c PR → wait 2 minutes → fully close the app and reopen it. Account → **Version 0.4.0**.
+
+### Step 3. Test on the iPhone
+Accounts: **you** (admin), **test_owner** (founding School plan = Member) and **test_member** (free).
+
+1. **(You)** Account → Admin → **Ads** → fill in a sponsor, headline and link → **🖼 Image** → **Save ad**. It shows as **live**.
+2. **(Anyone)** Make sure there are at least 9 public posts. Quick text posts are fine.
+3. **(test_member, free)** Feed → **Discover**. After the 8th post there's a **Sponsored** card. Tap it and the link opens.
+4. **(test_owner, Member via the School plan)** Feed → Discover: **no ads anywhere**. ✅ The plan check is in the database.
+5. **(test_member)** Report:
+   - one of the owner's posts (**⋯ → Report post → Spam**). You see "Thanks, we'll review it." and the post disappears for you.
+   - another post as **"A child may be at risk"**
+   - a comment (**⋯** next to it)
+   - the owner's profile (**⋯** on their profile)
+   - the gym ("Report this gym" at the bottom)
+6. **(You)** Account → Admin → **Moderation queue** (shows a red count). The child-safety card is **first**, with a red border.
+   - **Remove post** → type a reason → the post is gone for everyone. Check Supabase → Storage: its files are gone too.
+   - **Remove comment** on the comment card.
+   - **Clear bio + photo** on the profile card.
+   - **Dismiss** on the gym card.
+7. **(You)** On any card → **Ban @test_member** → type a reason.
+8. **(test_member)** Reopen the app. You're signed out with "Your account has been suspended. Reason: …". Logging in again signs you straight back out.
+9. **(You)** Queue → **Banned users** → **Unban**. test_member can log in again.
+10. **(You)** Admin → **Audit log** lists every action above, and **Ads** shows views and taps for your ad.

@@ -6,9 +6,11 @@ import { pendingCount } from './admin.js';
 import { prepareAvatar, uploadBlob, removeFiles } from './media.js';
 import { avatar } from './posts.js';
 import { pendingRequests } from './social.js';
+import { openReportCount } from './moderation.js';
 
 const MIN_AGE = 16;
 const AGE_BLOCK_KEY = 'bjjflow.ageBlocked';
+const BANNED_KEY = 'bjjflow.banned'; // ban reason, shown after we sign a banned user out
 const BELTS = ['white', 'blue', 'purple', 'brown', 'black'];
 
 let root;
@@ -68,6 +70,13 @@ async function render() {
     $('#out').onclick = () => supabase.auth.signOut();
     return;
   }
+  // Banned: sign out and show why (every write is blocked by the database anyway).
+  if (profile.banned_at) {
+    localStorage.setItem(BANNED_KEY, profile.ban_reason || '');
+    await supabase.auth.signOut();
+    return;
+  }
+  localStorage.removeItem(BANNED_KEY);
   if (!priv?.birthdate) return renderBirthdate();
   if (!profile.username) return renderEdit(profile, true);
   renderProfile(profile, session.user.email);
@@ -80,7 +89,9 @@ function renderBlocked() {
 }
 
 function renderEmail() {
-  root.innerHTML = `<h1>Sign in</h1>
+  const banned = localStorage.getItem(BANNED_KEY);
+  root.innerHTML = `${banned !== null ? `<div class="banner err"><b>Your account has been suspended.</b>${banned ? ` Reason: ${esc(banned)}` : ''}</div>` : ''}
+    <h1>Sign in</h1>
     <p class="sub">Enter your email. We'll send you a code. New here? Same thing, it creates your account.</p>
     <form id="f">
       <label for="email">Email</label>
@@ -301,7 +312,11 @@ async function renderProfile(p, email) {
       <a href="#/requests">Follow requests <span id="reqs" class="pill gold" hidden></span></a>
       <a href="#/blocked">Blocked accounts</a>
     </div>
-    ${isAdmin ? '<h2>Admin</h2><div class="menu"><a href="#/admin">Review gyms <span id="pending" class="pill gold" hidden></span></a></div>' : ''}
+    ${isAdmin ? `<h2>Admin</h2><div class="menu">
+      <a href="#/admin/reports">Moderation queue <span id="openreps" class="pill red" hidden></span></a>
+      <a href="#/admin">Review gyms <span id="pending" class="pill gold" hidden></span></a>
+      <a href="#/admin/ads">Ads</a>
+      <a href="#/admin/log">Audit log</a></div>` : ''}
     <h2>My gyms</h2>
     <div id="gyms"><p class="small left">Loading…</p></div>
     ${p.is_minor ? '' : '<div class="menu"><a href="#/submit">+ Add your gym</a></div>'}
@@ -336,6 +351,10 @@ async function renderProfile(p, email) {
     isAdmin ? pendingCount().catch(() => 0) : 0,
     pendingRequests(p.id).catch(() => 0),
   ]);
+  if (isAdmin) openReportCount().then((n) => {
+    const el = $('#openreps');
+    if (el && n) { el.hidden = false; el.textContent = String(n); }
+  }).catch(() => {});
   const reqEl = $('#reqs');
   if (reqEl && reqs) { reqEl.hidden = false; reqEl.textContent = String(reqs); }
   const gymsEl = $('#gyms');

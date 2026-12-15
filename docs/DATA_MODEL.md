@@ -118,7 +118,8 @@ Small SQL functions so every rule reads the same way:
 
 ### `reports`
 `reporter_id`, `target_type` (post | comment | profile | school), `target_id`, `reason` (spam | harassment | nudity | minor_safety | violence | other), `details`, `status` (open | actioned | dismissed), `reviewed_by`, `reviewed_at`, `action_taken`
-- **Insert:** any signed-in user, as themselves. **Read:** your own reports (status only), admin all. **Update:** admin only.
+- **Insert:** any signed-in user, as themselves; one per person per thing; 20 a day; the thing must exist. **Read:** your own reports, admin all. **Update:** only through admin functions (0020), which also close every open report on the same thing.
+- Moderation functions: `admin_remove_post`, `admin_remove_comment`, `admin_clear_profile`, `admin_ban_user`, `admin_unban_user`, `admin_close_reports`. Banned users also can't read others' posts or profile cards (0021).
 
 ### `admin_actions` (audit log)
 `admin_id`, `action` (remove_post | remove_comment | ban_user | unban_user | verify_school | reject_school | …), `target_type`, `target_id`, `note`
@@ -140,7 +141,7 @@ Small SQL functions so every rule reads the same way:
 ### `ads` and `ad_stats_daily`
 `ads`: `sponsor_name`, `image_path`, `link_url`, `headline`, `target_state`, `target_city`, `starts_at`, `ends_at`, `weight`, `active`
 `ad_stats_daily`: `ad_id`, `day`, `impressions`, `clicks`
-- **Read ads:** anyone signed in (only active ones in their window). **Write:** admin. Stats are incremented through a small SQL function, so users can't write rows directly.
+- **Read ads:** signed-in **free** users (not `has_tier('member')`), only active ones in their window; admin all. **Write:** admin. Stats are incremented through `ad_event(ad, 'impression'|'click')`, which ignores Member+ users, so users can't write rows directly. `link_url` must start with http(s). Images live in the public `ads` bucket (admin-only upload).
 
 ---
 

@@ -6,6 +6,7 @@ import {
   postsQuery, loadPosts, renderPosts, cardsById, avatar, blockUser, infiniteScroll, PAGE,
 } from './posts.js';
 import { invalidateFeed } from './feed.js';
+import { report, loadHidden, isHidden } from './report.js';
 import { esc, cap, friendlyError, errorBox, setMsg, timeAgo, sheet } from './ui.js';
 
 const beltLine = (c) => `${cap(c.belt)} belt${c.stripes ? ` · ${c.stripes} stripe${c.stripes > 1 ? 's' : ''}` : ''}`;
@@ -52,8 +53,12 @@ export async function profileView(root, [username], ctx) {
 
   if (self) root.querySelector('#edit').onclick = () => ctx.tab('account');
   root.querySelector('#pmore')?.addEventListener('click', async () => {
-    const v = await sheet([{ label: `Block @${c.username}`, value: 'block', danger: true }]);
+    const v = await sheet([
+      { label: 'Report profile', value: 'report', danger: true },
+      { label: `Block @${c.username}`, value: 'block', danger: true },
+    ]);
     if (v === 'block' && await blockUser(c)) { invalidateFeed(); ctx.go('#/blocked', { replace: true }); }
+    if (v === 'report') await report('profile', c.id, 'profile');
   });
   const fb = root.querySelector('#follow');
   if (fb) fb.onclick = async () => {
@@ -80,13 +85,13 @@ export async function profileView(root, [username], ctx) {
     busyLoad = true;
     let q = postsQuery().eq('author_id', c.id).is('school_id', null);
     if (oldest) q = q.lt('created_at', oldest);
-    const { posts, error: e } = await loadPosts(q);
+    const { posts, error: e, fetched, oldest: last } = await loadPosts(q);
     busyLoad = false;
     if (!ctx.alive()) return;
     if (e) { status.innerHTML = errorBox('posts', e); return; }
     renderPosts(list, posts, { append: !!oldest });
-    if (posts.length) oldest = posts[posts.length - 1].created_at;
-    done = posts.length < PAGE;
+    if (last) oldest = last;
+    done = fetched < PAGE;
     if (!list.children.length) status.innerHTML = '<p class="sub">No posts yet.</p>';
   };
   await more();
@@ -106,21 +111,24 @@ export async function postView(root, [id], ctx) {
   if (error) { root.innerHTML = errorBox('this post', error); return; }
   const p = posts[0];
   if (!p) { root.innerHTML = '<p class="sub">This post isn\'t available. It may have been deleted, or it\'s private.</p>'; return; }
-  const cards = await cardsById((comments || []).map((c) => c.author_id));
+  await loadHidden();
+  const shown = (comments || []).filter((c) => !isHidden('comment', c.id)); // reported by me = hidden for me
+  const cards = await cardsById(shown.map((c) => c.author_id));
   if (!ctx.alive()) return;
   const myPost = p.author_id === user.id;
 
   root.innerHTML = `<div id="thepost"></div>
     <h2>Comments</h2>
     ${cErr ? errorBox('comments', cErr) : ''}
-    <div id="clist">${(comments || []).map((c) => {
+    <div id="clist">${shown.map((c) => {
       const a = cards.get(c.author_id);
       const canDel = c.author_id === user.id || myPost;
       return `<div class="comment" data-id="${c.id}">${avatar(a, 28)}
         <div class="c-main"><div><b>${a ? `<a href="#/u/${esc(a.username)}">${esc(a.display_name || a.username)}</a>` : 'Member'}</b>
           <span class="meta">${timeAgo(c.created_at)}</span></div>
           <div class="c-body">${esc(c.body)}</div></div>
-        ${canDel ? `<button class="mini red" data-del="${c.id}">Delete</button>` : ''}</div>`;
+        ${canDel ? `<button class="mini red" data-del="${c.id}">Delete</button>` : ''}
+        ${c.author_id !== user.id ? `<button class="more c-more" data-rep="${c.id}" aria-label="Report comment">⋯</button>` : ''}</div>`;
     }).join('') || '<p class="sub" id="nocom">No comments yet.</p>'}</div>
     <form id="cf" class="cform">
       <textarea id="cbody" maxlength="500" required placeholder="Add a comment…" rows="2"></textarea>
@@ -128,6 +136,10 @@ export async function postView(root, [id], ctx) {
       <div class="msg"></div>
     </form>`;
   renderPosts(root.querySelector('#thepost'), [p], { onChange: () => ctx.tab('feed') });
+  root.querySelectorAll('[data-rep]').forEach((b) => { b.onclick = async () => {
+    const v = await sheet([{ label: 'Report comment', value: 'report', danger: true }]);
+    if (v === 'report' && await report('comment', b.dataset.rep, 'comment')) b.closest('.comment').remove();
+  }; });
   root.querySelectorAll('[data-del]').forEach((b) => { b.onclick = async () => {
     if (!confirm('Delete this comment?')) return;
     const { error: e } = await supabase.from('comments').delete().eq('id', b.dataset.del);
