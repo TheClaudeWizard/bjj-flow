@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Only load code/data from these places (keep in sync with js/config.js, geo.js, video.js). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://ughxjjhelwrsqcczdqke.supabase.co https://tiles.openfreemap.org; media-src 'self' blob: https://ughxjjhelwrsqcczdqke.supabase.co; connect-src 'self' https://ughxjjhelwrsqcczdqke.supabase.co https://cdn.jsdelivr.net https://tiles.openfreemap.org https://nominatim.openstreetmap.org; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>BJJ Flow</title>
 <meta name="theme-color" content="#0f1117">
 <meta name="mobile-web-app-capable" content="yes">

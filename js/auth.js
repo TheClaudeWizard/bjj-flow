@@ -77,9 +77,85 @@ async function render() {
     return;
   }
   localStorage.removeItem(BANNED_KEY);
+  // Admins with 2-step sign-in on must enter their code (admin powers need it).
+  if (profile.role === 'admin') {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal?.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') return renderMfaChallenge();
+  }
   if (!priv?.birthdate) return renderBirthdate();
   if (!profile.username) return renderEdit(profile, true);
   renderProfile(profile, session.user.email);
+}
+
+// ── 2-step sign-in (authenticator app) for the admin ──────────
+async function verifiedTotp() {
+  const { data } = await supabase.auth.mfa.listFactors();
+  return (data?.totp || []).find((f) => f.status === 'verified') || null;
+}
+
+function renderMfaChallenge() {
+  root.innerHTML = `<h1>2-step sign-in</h1>
+    <p class="sub">Open your authenticator app and type the 6-digit code for BJJ Flow.</p>
+    <form id="f">
+      <label for="code">Code</label>
+      <input id="code" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+      <button class="btn" type="submit">Continue</button>
+      <div class="msg"></div>
+    </form>
+    <button class="link" id="out">Sign out</button>`;
+  $('#out').onclick = () => supabase.auth.signOut();
+  $('#f').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('.btn');
+    busy(btn, true, 'Checking…');
+    const factor = await verifiedTotp();
+    const { error } = factor
+      ? await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code: $('#code').value.trim() })
+      : { error: new Error('No authenticator found on this account.') };
+    busy(btn, false, 'Continue');
+    if (error) return setMsg("That code didn't work. Codes change every 30 seconds; try the current one.");
+    clearMe();
+    render();
+  };
+}
+
+async function renderMfaEnroll() {
+  root.innerHTML = '<h1>Set up 2-step sign-in</h1><p class="sub">Loading…</p>';
+  // Clear any half-finished setup first.
+  const { data: list } = await supabase.auth.mfa.listFactors();
+  for (const f of (list?.all || []).filter((x) => x.status !== 'verified')) {
+    await supabase.auth.mfa.unenroll({ factorId: f.id });
+  }
+  const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'BJJ Flow admin' });
+  if (error) {
+    root.innerHTML = `<h1>Set up 2-step sign-in</h1><p class="sub">${esc(friendly(error))}</p><button class="btn ghost" id="back">Back</button>`;
+    $('#back').onclick = render;
+    return;
+  }
+  root.innerHTML = `<h1>Set up 2-step sign-in</h1>
+    <p class="sub">Admin tools will need a code from an authenticator app (the iPhone Passwords app, Google Authenticator, 1Password…).</p>
+    <a class="btn" href="${esc(data.totp.uri)}">Add to my authenticator</a>
+    <p class="small left">Or scan this from another device:</p>
+    <img class="qr" src="${esc(data.totp.qr_code)}" alt="QR code">
+    <p class="small left">Or type this key: <code class="secret">${esc(data.totp.secret)}</code></p>
+    <form id="f">
+      <label for="code">Then type the 6-digit code it shows</label>
+      <input id="code" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+      <button class="btn" type="submit">Turn on</button>
+      <div class="msg"></div>
+    </form>
+    <button class="btn ghost" id="cancel">Cancel</button>`;
+  $('#cancel').onclick = async () => { await supabase.auth.mfa.unenroll({ factorId: data.id }); render(); };
+  $('#f').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('#f .btn');
+    busy(btn, true, 'Checking…');
+    const { error: e2 } = await supabase.auth.mfa.challengeAndVerify({ factorId: data.id, code: $('#code').value.trim() });
+    busy(btn, false, 'Turn on');
+    if (e2) return setMsg("That code didn't work. Codes change every 30 seconds; try the current one.");
+    clearMe();
+    render();
+  };
 }
 
 function renderBlocked() {
@@ -316,7 +392,8 @@ async function renderProfile(p, email) {
       <a href="#/admin/reports">Moderation queue <span id="openreps" class="pill red" hidden></span></a>
       <a href="#/admin">Review gyms <span id="pending" class="pill gold" hidden></span></a>
       <a href="#/admin/ads">Ads</a>
-      <a href="#/admin/log">Audit log</a></div>` : ''}
+      <a href="#/admin/log">Audit log</a></div>
+      <div id="mfa"></div>` : ''}
     <h2>My gyms</h2>
     <div id="gyms"><p class="small left">Loading…</p></div>
     ${p.is_minor ? '' : '<div class="menu"><a href="#/submit">+ Add your gym</a></div>'}
@@ -351,6 +428,14 @@ async function renderProfile(p, email) {
     isAdmin ? pendingCount().catch(() => 0) : 0,
     pendingRequests(p.id).catch(() => 0),
   ]);
+  if (isAdmin) verifiedTotp().then((f) => {
+    const el = $('#mfa');
+    if (!el) return;
+    el.innerHTML = f
+      ? '<p class="small left">🔐 2-step sign-in is on.</p>'
+      : '<div class="banner err">Admin tools need 2-step sign-in. <button class="link" id="mfa-go">Set it up</button></div>';
+    $('#mfa-go')?.addEventListener('click', renderMfaEnroll);
+  }).catch(() => {});
   if (isAdmin) openReportCount().then((n) => {
     const el = $('#openreps');
     if (el && n) { el.hidden = false; el.textContent = String(n); }

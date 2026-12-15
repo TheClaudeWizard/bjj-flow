@@ -54,6 +54,8 @@ export function busy(btn, on, label) {
 
 export function friendlyError(error) {
   const m = error?.message || String(error || 'Something went wrong.');
+  // Our own database errors are short codes with a readable hint attached.
+  if (error?.hint && /^[a-z_]+$/.test(m)) return error.hint;
   if (/row-level security|permission denied/i.test(m)) return "You don't have permission to do that.";
   if (/rate limit|too many|security purposes/i.test(m)) return 'Too many tries. Wait a few minutes and try again.';
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Can't reach the server. Check your connection.";

@@ -6,7 +6,7 @@ import { supabase } from './supabase.js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js';
 
 const MEDIABUNNY = 'https://cdn.jsdelivr.net/npm/mediabunny@1.66.7/dist/bundles/mediabunny.min.mjs';
-export const MAX_BYTES = 50 * 1024 * 1024;
+export const MAX_BYTES = 50 * 1024 * 1024; // absolute cap; your plan's cap comes from video_quota()
 const SHORT_SIDE = 720;            // "720p": the shorter side is 720 px
 const VIDEO_BPS = 1_500_000;       // ~1.5 Mbps -> ~11 MB a minute
 const POSTER_MAX = 720;
@@ -265,8 +265,9 @@ export async function prepareVideo(file, quota, onStep) {
   // Keep whichever is smaller (a re-encode of a tiny clip can come out bigger).
   const reencoded = !!out && out.blob.size <= file.size;
   const blob = reencoded ? out.blob : file;
-  if (blob.size > MAX_BYTES) {
-    throw new Error(`That video is ${fmtMB(blob.size)} and this phone can't shrink it. The limit is 50 MB. Try a shorter clip.`);
+  const cap = Math.min(MAX_BYTES, Number(quota.max_bytes) || MAX_BYTES);
+  if (blob.size > cap) {
+    throw new Error(`That video is ${fmtMB(blob.size)}. The limit on your plan is ${fmtMB(cap)}. Try a shorter clip.`);
   }
   return {
     blob, reencoded,

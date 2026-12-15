@@ -185,12 +185,16 @@ async function postMenu(p, card, onChange) {
 }
 
 // Remove the post's files first, then the post (media rows go with it).
+// Delete the post first. The database quietly refuses (0 rows) while the
+// post is under review, so check a row really went before removing files.
 export async function deletePost(p) {
+  const { data, error } = await supabase.from('posts').delete().eq('id', p.id).select('id');
+  if (error) return error;
+  if (!data?.length) return new Error("This post is under review and can't be deleted right now.");
   const byBucket = {};
   for (const m of p.media || []) (byBucket[m.bucket] ||= []).push(m.path, m.thumb_path);
   await Promise.all(Object.entries(byBucket).map(([b, paths]) => removeFiles(b, paths).catch(() => {})));
-  const { error } = await supabase.from('posts').delete().eq('id', p.id);
-  return error;
+  return null;
 }
 
 export async function blockUser(card) {

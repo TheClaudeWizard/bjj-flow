@@ -42,7 +42,8 @@ export async function report(type, id, what) {
     target_type: type, target_id: id, reason, details: details ? details.trim().slice(0, 500) : null,
   });
   if (error && error.code !== '23505') { // 23505 = you already reported it
-    alert(/report_limit/.test(error.message) ? "You've sent a lot of reports today. Try again tomorrow." : friendlyError(error));
+    alert(/report_limit/.test(error.message) ? "You've sent a lot of reports today. Try again tomorrow."
+      : /row-level security/i.test(error.message) ? "This isn't available to report any more." : friendlyError(error));
     return false;
   }
   (await loadHidden()).add(`${type}:${id}`);

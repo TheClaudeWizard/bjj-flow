@@ -11,7 +11,7 @@ import { composeView } from './compose.js';
 import { profileView, postView, searchView, requestsView, blockedView } from './social.js';
 
 // Bump on every deploy so you can see which version the phone is running.
-const APP_VERSION = '0.4.0';
+const APP_VERSION = '0.5.0';
 
 const TAB_KEY = 'bjjflow.tab';
 const TABS = ['feed', 'map', 'notebook', 'account'];
