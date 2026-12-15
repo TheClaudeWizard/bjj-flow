@@ -95,7 +95,7 @@ If the phone can't re-encode, it uploads the original, but only if it's under 50
 
 ```powershell
 $raw = "https://raw.githubusercontent.com/theclaudewizard/bjj-flow/claude/gracious-dirac-v4vp6i/supabase/migrations"
-(Invoke-WebRequest "$raw/0016_video_limits.sql").Content | Set-Clipboard
+(Invoke-WebRequest "$raw/0016_video_limits.sql" -UseBasicParsing).Content | Set-Clipboard
 ```
 Run it, paste and run in Supabase, then do the same with `0017_video_storage.sql`.
 
@@ -121,3 +121,21 @@ Use real clips from your camera roll. Record a 15 s clip, a 45 s clip and a 55 s
 8. In Supabase → Storage, open a video file's details. A re-encoded 15 s clip should be roughly **3 MB**.
 
 Tell me what passed. Screenshot any red error, and say whether you got "optimized to 720p" or "original file".
+
+### 2b fix (v0.3.1): poster frame on iPhone
+
+Uploading failed with "timed out waiting for seeked". The app now makes the preview image in up to 3 ways, and **never** lets it block the post:
+1. It decodes a frame directly from the file (WebCodecs). No video player involved.
+2. If that fails, it uses the phone's player: muted inline play → pause, then takes whatever frame is showing. It listens for several events, not just `seeked`.
+3. If that fails too, it makes a plain dark preview with ▶. If even the preview upload fails, the post still goes through.
+
+**SQL:** run [0018_video_poster_optional.sql](https://raw.githubusercontent.com/theclaudewizard/bjj-flow/claude/gracious-dirac-v4vp6i/supabase/migrations/0018_video_poster_optional.sql) once. It lets a video save without a preview image; all other limits stay.
+```powershell
+$raw = "https://raw.githubusercontent.com/theclaudewizard/bjj-flow/claude/gracious-dirac-v4vp6i/supabase/migrations"
+(Invoke-WebRequest "$raw/0018_video_poster_optional.sql" -UseBasicParsing).Content | Set-Clipboard
+```
+Then Supabase → SQL Editor → **+** → **Ctrl+V** → **Run**. Merge the PR, fully close and reopen the app, and check that Account shows **Version 0.3.1**.
+
+**Retest:** the 15 s clip in the **home-screen app** and in **Safari**. The line under the preview tells you what happened:
+- "optimized to 720p" or "original file": whether re-encoding ran.
+- "· plain preview image": only if both frame grabs failed.

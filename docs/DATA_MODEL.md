@@ -92,7 +92,7 @@ Small SQL functions so every rule reads the same way:
 
 ### `media`
 `owner_id`, `post_id`, `kind` (image | video), `bucket`, `path`, `thumb_path`, `width`, `height`, `duration_s`, `bytes`, `status` (uploading | ready | failed)
-- **Read:** same as its post. **Insert:** as yourself, onto your own post, with files in your own folder. A trigger enforces tier limits: Free videos ≤ 30 s and 3 videos/week. Member/School videos ≤ 60 s and 10/week. ≤ 50 MB. 1 video per post, or up to 4 images, never both. Videos need a poster (`thumb_path`).
+- **Read:** same as its post. **Insert:** as yourself, onto your own post, with files in your own folder. A trigger enforces tier limits: Free videos ≤ 30 s and 3 videos/week. Member/School videos ≤ 60 s and 10/week. ≤ 50 MB. 1 video per post, or up to 4 images, never both. A video's poster (`thumb_path`) is optional (0018): the app always tries to make one, but a failed poster never blocks a post.
 
 ### `video_uploads` (0016)
 `user_id`, `media_id`, `duration_s`, `bytes`, `created_at`

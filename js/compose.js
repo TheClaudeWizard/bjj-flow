@@ -105,7 +105,7 @@ export async function composeView(root, [schoolParam], ctx) {
     $('#vbox').innerHTML = video ? `<div class="vprev"><img src="${esc(video.preview)}" alt="">
         <span class="dur">${fmtDuration(video.duration)}</span>
         <button type="button" id="vrm" aria-label="Remove">×</button></div>
-      <p class="small left">${fmtMB(video.blob.size)} · ${video.reencoded ? `optimized to ${Math.min(video.width, video.height)}p` : 'original file (this phone can\'t re-encode)'}</p>` : '';
+      <p class="small left">${fmtMB(video.blob.size)} · ${video.reencoded ? `optimized to ${Math.min(video.width, video.height)}p` : 'original file (this phone can\'t re-encode)'}${video.posterSource === 'placeholder' ? ' · plain preview image' : ''}</p>` : '';
     $('#vrm')?.addEventListener('click', () => { URL.revokeObjectURL(video.preview); video = null; drawVideo(); });
     drawButtons();
   };
@@ -171,8 +171,14 @@ export async function composeView(root, [schoolParam], ctx) {
           prog(f);
         });
         uploaded.push(path);
-        const poster = await uploadBlob(bucket, user.id, video.poster, '_poster');
-        uploaded.push(poster);
+        // A poster problem never stops the post: without one, the feed shows a dark box with ▶.
+        let poster = null;
+        try {
+          poster = await uploadBlob(bucket, user.id, video.poster, '_poster');
+          uploaded.push(poster);
+        } catch (err) {
+          console.warn('Poster upload failed; posting without it', err);
+        }
         rows.push({ kind: 'video', bucket, path, thumb_path: poster, width: video.width, height: video.height,
           duration_s: video.duration, bytes: video.blob.size, position: 0 });
       }
