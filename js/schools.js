@@ -13,9 +13,17 @@ import {
 // Columns logged-out visitors are allowed to read (see 0003_schools.sql).
 export const PUBLIC_COLS = 'id,name,slug,description,logo_path,address,city,state,zip,lat,lng,phone,website,instagram,status,verified_at,created_at';
 
+// Signed-in users read the public columns + roster_visibility. The owner,
+// staff and admin also get the review note through school_private().
 export async function loadSchool(id) {
   const { user } = await me();
-  return supabase.from('schools').select(user ? '*' : PUBLIC_COLS).eq('id', id).maybeSingle();
+  const res = await supabase.from('schools').select(user ? `${PUBLIC_COLS},roster_visibility` : PUBLIC_COLS)
+    .eq('id', id).maybeSingle();
+  if (user && res.data && res.data.status !== 'verified') {
+    const { data: extra } = await supabase.rpc('school_private', { p_school: id });
+    if (extra?.[0]) Object.assign(res.data, extra[0]);
+  }
+  return res;
 }
 
 // ── Shared form for submit + edit ─────────────────────────────
@@ -54,15 +62,16 @@ function schoolForm(s = {}, { edit = false } = {}) {
   </form>`;
 }
 
-function wireForm(root, pin, onSubmit) {
+function wireForm(root, pin, onSubmit, { locked = false } = {}) {
   let picker = null;
   const showPicker = async () => {
     root.querySelector('#pinbox').hidden = false;
     if (picker) return picker.move(pin);
     picker = await pinPicker(root.querySelector('#pinmap'), pin, (p) => Object.assign(pin, p));
   };
-  if (pin.lat != null) showPicker().catch(() => {});
+  if (pin.lat != null && !locked) showPicker().catch(() => {});
 
+  if (locked) root.querySelector('#find').hidden = true;
   root.querySelector('#find').onclick = async (e) => {
     const f = formData(root.querySelector('#f'));
     if (!f.city) return setMsg(root, 'Fill in at least the city first.');
@@ -131,13 +140,19 @@ export async function editView(root, [id], ctx) {
   const { data: s, error } = await loadSchool(id);
   if (!ctx.alive()) return;
   if (error || !s) { root.innerHTML = `<p class="sub">${esc(error ? friendlyError(error) : 'Gym not found.')}</p>`; return; }
-  root.innerHTML = schoolForm(s, { edit: true });
+  // Verified gyms: name, address and map pin can only be changed by BJJ Flow.
+  const locked = s.status === 'verified';
+  const LOCKED = ['name', 'address', 'city', 'state', 'zip', 'lat', 'lng'];
+  root.innerHTML = `${locked ? '<div class="banner">Name, address and map pin are locked on verified gyms. To change them, contact BJJ Flow.</div>' : ''}
+    ${schoolForm(s, { edit: true })}`;
+  if (locked) LOCKED.forEach((n) => { const el = root.querySelector(`#${n}`); if (el) el.disabled = true; });
   const pin = { lat: s.lat, lng: s.lng };
   wireForm(root, pin, async (row) => {
+    if (locked) LOCKED.forEach((k) => delete row[k]);
     const { error: e2 } = await supabase.from('schools').update(row).eq('id', id);
     if (e2) throw e2;
     ctx.go(`#/school/${id}`, { replace: true });
-  });
+  }, { locked });
 }
 
 // ── #/school/:id ──────────────────────────────────────────────

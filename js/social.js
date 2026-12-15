@@ -68,7 +68,12 @@ export async function profileView(root, [username], ctx) {
     const { error: e } = act === 'follow'
       ? await supabase.from('follows').insert({ followee_id: c.id })
       : await supabase.from('follows').delete().eq('follower_id', user.id).eq('followee_id', c.id);
-    if (e) { fb.disabled = false; return setMsg(root, friendlyError(e)); }
+    if (e) {
+      fb.disabled = false;
+      // Following a minor needs a shared gym (or them following you first).
+      return setMsg(root, /row-level security/i.test(e.message) && act === 'follow'
+        ? "You can't follow this account." : friendlyError(e));
+    }
     invalidateFeed();
     ctx.reload();
   };
@@ -142,8 +147,9 @@ export async function postView(root, [id], ctx) {
   }; });
   root.querySelectorAll('[data-del]').forEach((b) => { b.onclick = async () => {
     if (!confirm('Delete this comment?')) return;
-    const { error: e } = await supabase.from('comments').delete().eq('id', b.dataset.del);
+    const { data, error: e } = await supabase.from('comments').delete().eq('id', b.dataset.del).select('id');
     if (e) return alert(friendlyError(e));
+    if (!data?.length) return alert("This comment is under review and can't be deleted right now.");
     ctx.reload();
   }; });
   root.querySelector('#cf').onsubmit = async (e) => {

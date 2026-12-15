@@ -11,7 +11,7 @@ export async function adminView(root, _params, ctx) {
   if (profile?.role !== 'admin') { root.innerHTML = '<p class="sub">Admins only.</p>'; return; }
 
   const [{ data: schools, error }, { data: subs }, { data: log }] = await Promise.all([
-    supabase.from('schools').select('*').order('created_at', { ascending: false }),
+    supabase.rpc('admin_schools'), // every gym with owner + review fields (admin only)
     supabase.from('subscriptions').select('school_id,status,source,current_period_end').eq('tier', 'school'),
     supabase.from('admin_actions').select('action,note,created_at,target_id').order('created_at', { ascending: false }).limit(10),
   ]);

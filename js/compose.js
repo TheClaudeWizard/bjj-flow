@@ -15,6 +15,7 @@ function postError(e) {
   if (m.includes('one_video_per_post')) return 'A post can have 1 video, or up to 4 photos.';
   if (m.includes('video_weekly_limit')) return e.hint || "You've used this week's videos.";
   if (m.includes('video_too_long') || m.includes('video_too_big')) return e.hint || m;
+  if (m.includes('media_file_missing') || m.includes('media_type_mismatch')) return 'The upload didn\'t finish properly. Try again.';
   return friendlyError(e);
 }
 

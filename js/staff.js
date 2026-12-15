@@ -200,8 +200,9 @@ export async function membersView(root, [id], ctx) {
   const requested = people.filter((p) => p.status === 'requested');
   const active = people.filter((p) => p.status === 'active');
   const removed = people.filter((p) => p.status === 'removed');
-  const roles = isOwner ? ['member', 'coach', 'owner'] : ['member', 'coach'];
-  const canTouch = (p) => p.user_id !== user.id && (p.role !== 'owner' || isOwner);
+  // Only owners can change roles. Coaches approve, decline and remove plain members.
+  const roles = ['member', 'coach', 'owner'];
+  const canTouch = (p) => p.user_id !== user.id && (isOwner || p.role === 'member');
 
   root.innerHTML = `
     <h2 class="mt0">Join requests</h2>
@@ -212,7 +213,7 @@ export async function membersView(root, [id], ctx) {
     <h2>Members (${active.length})</h2>
     ${active.map((p) => `<div class="item"><div class="item-main">${who(p)}</div>
       <div class="item-acts">${canTouch(p)
-        ? `<select class="mini-sel" data-role="${p.member_id}">${options(roles, p.role)}</select>
+        ? `${isOwner ? `<select class="mini-sel" data-role="${p.member_id}">${options(roles, p.role)}</select>` : ''}
            <button class="mini red" data-set="${p.member_id}" data-status="removed">Remove</button>`
         : `<span class="pill">${esc(p.role)}</span>`}</div></div>`).join('')}
     ${removed.length ? `<h2>Removed / declined</h2>${removed.map((p) => `<div class="item cancelled"><div class="item-main">${who(p)}</div>
@@ -227,6 +228,7 @@ export async function membersView(root, [id], ctx) {
   }; });
   root.querySelectorAll('[data-role]').forEach((sel) => { sel.onchange = async () => {
     if (sel.value === 'owner' && !confirm('Make them an owner too? Owners can manage everything.')) { ctx.reload(); return; }
+    if (sel.value === 'coach' && !confirm("Make them a coach? Coaches can see the whole roster, including kids and guardian phone numbers.")) { ctx.reload(); return; }
     const { error: e } = await supabase.from('school_members').update({ role: sel.value }).eq('id', sel.dataset.role);
     if (e) alert(friendlyError(e));
     ctx.reload();
