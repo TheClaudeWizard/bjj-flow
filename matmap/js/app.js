@@ -127,15 +127,22 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheetOpen()) closeSheet(); });
 window.addEventListener('hashchange', route);
 
-// Signed in / out, joined, approved: update the footer link and redraw the open tab.
+// Signed in / out, joined, approved: update the footer link and redraw the
+// open tab, but only when something changed and nobody is typing in it.
+let lastSig = null;
+const typingIn = (el) => el.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
 function sessionUi(s) {
+  const sig = JSON.stringify([s?.user?.id, s?.profile, s?.birthdate, s?.gyms]);
+  const changed = sig !== lastSig;
+  lastSig = sig;
   const owned = ownedGyms(s)[0];
   const link = document.getElementById('owner-link');
   link.textContent = owned ? 'Manage my gym' : s?.user ? 'Gym owner? List your gym' : 'Gym owner? Sign in';
   link.href = owned ? `#/school/${owned.school_id}` : s?.user ? '#/list-gym' : '#/profile';
+  if (!changed) return;
   sessionChanged();
   if (!location.hash && currentTab === 'feed') showFeed(feedRoot);
-  if (!location.hash && currentTab === 'profile') showProfile(profileRoot);
+  if (!location.hash && currentTab === 'profile' && !typingIn(profileRoot)) showProfile(profileRoot);
 }
 onSession(sessionUi);
 session().then(sessionUi).catch(() => {});

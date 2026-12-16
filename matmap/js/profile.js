@@ -38,8 +38,12 @@ export async function showProfile(el) {
   if (!s.birthdate) return birthdateStep();
   if (!s.profile.username) return usernameStep(s);
   // Came here from a gym's "Request to join": take them back to it.
+  // (Only if they asked within the last 30 minutes.)
   const back = get('join-after');
-  if (back) { remove('join-after'); location.hash = `#/gym/${back}`; return; }
+  if (back) {
+    remove('join-after');
+    if (back.id && Date.now() - back.at < 30 * 60e3) { location.hash = `#/gym/${back.id}`; return; }
+  }
   profileHome(s);
 }
 
@@ -164,9 +168,9 @@ function usernameStep(s) {
 function profileHome(s) {
   const p = s.profile;
   const mine = activeGyms(s);
-  // A belt set by a gym is locked while you're an active member of that gym.
+  // A belt set by a gym is locked (the database enforces it).
   const lockGym = p.belt_set_by === 'gym' && p.belt_set_school
-    ? mine.find((r) => r.school_id === p.belt_set_school)?.school : null;
+    ? ((s.gyms || []).find((r) => r.school_id === p.belt_set_school)?.school || { name: s.beltGymName || 'your gym' }) : null;
   const pending = (s.gyms || []).filter((r) => r.status === 'requested');
   const owns = ownedGyms(s);
   const adult = s.birthdate && ageFrom(s.birthdate) >= OWNER_MIN_AGE && !p.is_minor;
@@ -221,6 +225,7 @@ function profileHome(s) {
 }
 
 async function signOut() {
+  remove('join-after');
   await supabase.auth.signOut();
 }
 

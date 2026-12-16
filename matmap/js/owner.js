@@ -81,7 +81,7 @@ export async function membersView(root, [id], ctx) {
   const who = (p) => `<b>${esc(p.display_name || p.username || 'New member')}</b>
     <span class="small">@${esc(p.username || '…')}</span>
     <div class="small left">${esc(cap(p.belt))} belt${p.stripes ? ` · ${p.stripes} stripe${p.stripes > 1 ? 's' : ''}` : ''}${p.is_minor ? ' · under 18' : ''}${
-      setBy.get(p.user_id)?.belt_set_by === 'gym' && setBy.get(p.user_id)?.belt_set_school === id ? ' · set by your gym' : ''}</div>`;
+      setBy.get(p.user_id)?.set_by_this_gym ? ' · set by your gym' : ''}</div>`;
   const requested = people.filter((p) => p.status === 'requested');
   const active = people.filter((p) => p.status === 'active');
   const removed = people.filter((p) => p.status === 'removed');
@@ -202,12 +202,13 @@ export async function composeView(root, [id, annId], ctx) {
   };
 }
 
-// Delete an announcement (files first, then the row). Used from the Class Feed.
+// Delete an announcement (the row, then its files). Used from the Class Feed.
 export async function deleteAnnouncement(a) {
   if (!confirm('Delete this announcement?')) return false;
-  await removeFiles(BUCKET, [a.photo_path, a.thumb_path]).catch(() => {});
   const { data, error } = await supabase.from('gym_announcements').delete().eq('id', a.id).select('id');
   if (error || !data?.length) { alert(error ? friendlyError(error) : "Couldn't delete it."); return false; }
+  // Row gone: now its photo (only the uploader can remove the files).
+  await removeFiles(BUCKET, [a.photo_path, a.thumb_path]).catch(() => {});
   toast('Deleted');
   return true;
 }

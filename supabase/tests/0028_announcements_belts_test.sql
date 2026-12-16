@@ -243,14 +243,40 @@ begin
   end;
   reset role;
 
-  -- Leaving the gym unlocks the belt.
-  update public.school_members set status = 'removed' where school_id = g1 and user_id = u_stud;
-  perform set_config('request.jwt.claims', json_build_object('sub', u_stud, 'role', 'authenticated')::text, true);
-  set local role authenticated;
-  update public.profiles set belt = 'brown' where id = u_stud;
+  -- Another gym the student also trains at can't overwrite gym 1's belt…
+  insert into public.school_members (school_id, user_id, role, status) values (g2, u_stud, 'member', 'active');
+  begin
+    perform set_config('request.jwt.claims', json_build_object('sub', u_owner2, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    perform public.set_member_belt(g2, u_stud, 'black', 0::smallint);
+    raise exception 'FAIL: another gym overwrote a gym-set belt';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg like 'FAIL:%' then raise exception '%', v_msg; end if;
+    if v_msg <> 'belt_set_by_other_gym' then raise exception 'FAIL: expected belt_set_by_other_gym, got %', v_msg; end if;
+  end;
   reset role;
-  if (select belt from public.profiles where id = u_stud) <> 'brown' then
-    raise exception 'FAIL: belt still locked after leaving the gym';
+
+  -- Leaving the gym doesn't unlock it for the student…
+  update public.school_members set status = 'removed' where school_id = g1 and user_id = u_stud;
+  begin
+    perform set_config('request.jwt.claims', json_build_object('sub', u_stud, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    update public.profiles set belt = 'brown' where id = u_stud;
+    raise exception 'FAIL: leaving the gym unlocked the belt';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg like 'FAIL:%' then raise exception '%', v_msg; end if;
+    if v_msg <> 'belt_locked' then raise exception 'FAIL: expected belt_locked after leaving, got %', v_msg; end if;
+  end;
+  reset role;
+  -- …but then their other gym can take over.
+  perform set_config('request.jwt.claims', json_build_object('sub', u_owner2, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.set_member_belt(g2, u_stud, 'brown', 1::smallint);
+  reset role;
+  if (select belt_set_school from public.profiles where id = u_stud) <> g2 then
+    raise exception 'FAIL: the student''s current gym could not set the belt';
   end if;
 
   raise exception 'PASS: all 0028 checks passed (nothing was saved)';

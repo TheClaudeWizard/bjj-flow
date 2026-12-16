@@ -162,7 +162,7 @@ async function drawJoin(id) {
   const signIn = (label) => {
     el.innerHTML = `<button class="btn" id="join-go">${label}</button>
       <p class="small left">Members see the gym's announcements and schedule in Class Feed.</p>`;
-    el.querySelector('#join-go').onclick = () => { set('join-after', id); closeSheet(); location.hash = '#/profile'; };
+    el.querySelector('#join-go').onclick = () => { set('join-after', { id, at: Date.now() }); closeSheet(); location.hash = '#/profile'; };
   };
   if (!s?.user) return signIn('Sign in to request to join');
   if (!isReady(s)) return signIn('Finish your profile to join');

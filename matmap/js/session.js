@@ -36,8 +36,16 @@ async function load() {
   ]);
   const err = p.error || pp.error || m.error;
   if (err) throw err;
+  // Name of the gym that set your belt, if you're no longer in it.
+  let beltGymName = null;
+  const bs = p.data?.belt_set_school;
+  if (p.data?.belt_set_by === 'gym' && bs && !(m.data || []).some((r) => r.school_id === bs && r.school)) {
+    const { data } = await supabase.from('schools').select('name').eq('id', bs).maybeSingle();
+    beltGymName = data?.name || null;
+  }
   return {
     user: auth.user,
+    beltGymName,
     profile: p.data,
     birthdate: pp.data?.birthdate || null,
     gyms: (m.data || []).filter((r) => r.school),

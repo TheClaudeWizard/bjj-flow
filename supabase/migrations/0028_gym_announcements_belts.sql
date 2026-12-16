@@ -17,6 +17,9 @@ create table public.gym_announcements (
   check (thumb_path is null or photo_path is not null)
 );
 create index on public.gym_announcements (school_id, created_at desc);
+-- For the photo read rule below.
+create index on public.gym_announcements (photo_path) where photo_path is not null;
+create index on public.gym_announcements (thumb_path) where thumb_path is not null;
 alter table public.gym_announcements enable row level security;
 
 revoke all on public.gym_announcements from anon, authenticated;
@@ -88,17 +91,16 @@ alter table public.profiles
   add column belt_set_at      timestamptz;
 -- (No update grant on these columns: only the trigger and set_member_belt() write them.)
 
--- A gym-set belt is locked for the student while they're an active member of
--- that gym. Changing your own belt otherwise records it as self-set.
+-- A gym-set belt is locked for the student (leaving the gym doesn't unlock it).
+-- It changes only through a gym owner (set_member_belt), the dashboard, or
+-- when that gym is deleted. Otherwise changing your own belt records it as self-set.
 create or replace function public.belt_lock()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
 begin
   if (new.belt, new.stripes) is not distinct from (old.belt, old.stripes) then return new; end if;
   if auth.uid() is null or auth.uid() <> new.id then return new; end if;  -- dashboard / set_member_belt()
-  if old.belt_set_by = 'gym' and old.belt_set_school is not null
-     and exists (select 1 from public.school_members m
-                 where m.school_id = old.belt_set_school and m.user_id = new.id and m.status = 'active') then
+  if old.belt_set_by = 'gym' and old.belt_set_school is not null then
     raise exception 'belt_locked' using hint = 'Your gym sets your belt. Ask your gym owner to change it.';
   end if;
   new.belt_set_by := 'self';
@@ -111,7 +113,8 @@ $$;
 create trigger profiles_belt_lock before update of belt, stripes on public.profiles
   for each row execute function public.belt_lock();
 
--- A gym owner sets the belt of an active member of THEIR gym.
+-- A gym owner sets the belt of an active member of THEIR gym. If another gym
+-- set it, that gym keeps it while the student is still an active member there.
 create or replace function public.set_member_belt(p_school uuid, p_user uuid, p_belt text, p_stripes smallint)
 returns void language plpgsql security definer set search_path = ''
 as $$
@@ -126,6 +129,11 @@ begin
                  where school_id = p_school and user_id = p_user and status = 'active') then
     raise exception 'not_a_member' using hint = 'They need to be an approved member of your gym.';
   end if;
+  if exists (select 1 from public.profiles p
+             join public.school_members m on m.school_id = p.belt_set_school and m.user_id = p.id and m.status = 'active'
+             where p.id = p_user and p.belt_set_by = 'gym' and p.belt_set_school <> p_school) then
+    raise exception 'belt_set_by_other_gym' using hint = 'Another gym they train at set this belt.';
+  end if;
   update public.profiles
   set belt = p_belt, stripes = p_stripes, belt_set_by = 'gym', belt_set_school = p_school,
       belt_set_user = auth.uid(), belt_set_at = now()
@@ -133,14 +141,14 @@ begin
 end;
 $$;
 
--- Owners see who set each member's belt next to the member list.
+-- Owners see which of their active members' belts their gym set, and when.
 create or replace function public.school_belts(p_school uuid)
-returns table (user_id uuid, belt_set_by text, belt_set_school uuid, belt_set_at timestamptz)
+returns table (user_id uuid, set_by_this_gym boolean, belt_set_at timestamptz)
 language sql stable security definer set search_path = ''
 as $$
-  select p.id, p.belt_set_by, p.belt_set_school, p.belt_set_at
+  select p.id, (p.belt_set_by = 'gym' and p.belt_set_school = p_school), p.belt_set_at
   from public.school_members m join public.profiles p on p.id = m.user_id
-  where m.school_id = p_school and public.is_school_owner(p_school);
+  where m.school_id = p_school and m.status = 'active' and public.is_school_owner(p_school);
 $$;
 
 -- ── 3. Who can call these ──────────────────────────────────
