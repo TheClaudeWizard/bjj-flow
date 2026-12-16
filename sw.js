@@ -7,7 +7,8 @@
 // when online. Bump CACHE only when the SHELL list changes. The new worker
 // then deletes the old cache on activate.
 
-const CACHE = 'bjjflow-v6';
+const CACHE = 'bjjflow-v7';
+const PREFIX = 'bjjflow-';  // only ever delete our own caches (MatMap has its own)
 const SHELL = [
   './',
   'index.html',
@@ -21,7 +22,9 @@ const SHELL = [
   'js/geo.js',
   'js/map.js',
   'js/schools.js',
+  'js/gym-form.js',
   'js/staff.js',
+  'js/gym-schedule.js',
   'js/admin.js',
   'js/media.js',
   'js/posts.js',
@@ -47,7 +50,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -55,7 +58,10 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
-  const sameOrigin = new URL(req.url).origin === self.location.origin;
+  const url = new URL(req.url);
+  const sameOrigin = url.origin === self.location.origin;
+  // MatMap (/matmap/) is a separate app with its own worker: never touch it.
+  if (sameOrigin && url.pathname.startsWith(new URL('matmap/', self.registration.scope).pathname)) return;
   if (!sameOrigin && !req.url.startsWith(CDN)) return; // e.g. Supabase: straight to network
 
   // cache: 'no-cache' makes Safari ask GitHub "has this changed?" every time,

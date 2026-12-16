@@ -1,0 +1,102 @@
+/* MatMap: builds on ../css/app.css (shared look), only adds what MatMap needs. */
+
+/* 44pt minimum tap targets */
+.matmap .chip, .matmap .mini, .matmap .link, .matmap .back, .matmap .tab,
+.matmap .menu a, .matmap .mm-act, .matmap .mm-close, .matmap .mm-mapfoot a, .matmap .mm-foot a {
+  min-height:44px;
+}
+.matmap .mini{display:inline-flex;align-items:center;justify-content:center;min-width:44px;text-decoration:none;}
+.matmap .link{padding:10px 4px;}
+.matmap .tab{font-size:12px;padding:8px 0;}
+
+/* Map tab */
+.mm-bar{align-items:center;}
+.mm-brand{font-weight:800;font-size:17px;color:var(--gold);margin-right:auto;
+  background:rgba(15,17,23,.85);padding:8px 12px;border-radius:20px;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);}
+.mm-beta{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;
+  color:#0f1117;background:var(--gold);border-radius:6px;padding:2px 5px;vertical-align:middle;margin-left:4px;}
+.mm-pin{padding:0;border:3px solid #0f1117;}
+/* a bigger invisible hit area around each pin */
+.mm-pin::after{content:'';position:absolute;inset:-13px;}
+.mm-pin{position:relative;}
+.mm-list{bottom:calc(44px + 4px);padding-bottom:16px;}
+.mm-row{width:100%;text-align:left;font-family:inherit;cursor:pointer;min-height:56px;}
+.mm-mapfoot{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;flex-wrap:wrap;
+  justify-content:center;gap:0 14px;padding:0 10px;background:rgba(15,17,23,.88);
+  border-top:1px solid var(--line);font-size:13px;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);}
+.mm-mapfoot a{color:var(--muted);display:inline-flex;align-items:center;text-decoration:none;}
+.mm-mapfoot a:first-child{color:var(--gold);font-weight:600;}
+.matmap .maplibregl-ctrl-bottom-right{bottom:48px;}
+.matmap .maplibregl-ctrl-bottom-left{bottom:44px;}
+
+/* Bottom sheet */
+.mm-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;}
+.mm-sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;max-width:600px;margin:0 auto;
+  max-height:82dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  background:var(--bg);border:1px solid var(--line2);border-bottom:0;border-radius:18px 18px 0 0;
+  padding:10px 16px calc(env(safe-area-inset-bottom) + 20px);box-shadow:0 -8px 30px rgba(0,0,0,.5);}
+.mm-grab{width:40px;height:5px;border-radius:3px;background:var(--line2);margin:0 auto 8px;}
+.mm-close{position:absolute;top:6px;right:8px;width:44px;background:none;border:0;color:var(--muted);
+  font-size:20px;cursor:pointer;font-family:inherit;}
+.mm-gym{font-size:21px;color:var(--text);margin:4px 44px 4px 0;text-transform:none;letter-spacing:0;}
+.mm-addr{color:var(--muted);font-size:14px;line-height:1.4;}
+.mm-actions{display:flex;gap:8px;margin-top:14px;}
+.mm-act{flex:1;display:flex;align-items:center;justify-content:center;background:var(--panel);
+  border:1px solid var(--line2);border-radius:12px;color:var(--text) !important;text-decoration:none;
+  font-size:15px;font-weight:600;}
+.mm-sheet .btn{margin-top:14px;}
+.mm-desc{margin-top:14px;font-size:15px;line-height:1.45;white-space:pre-wrap;}
+.mm-h{font-size:14px;color:var(--gold);margin:22px 0 6px;text-transform:uppercase;letter-spacing:.5px;}
+.mm-item .pill{margin-left:4px;}
+.mm-cal{white-space:nowrap;}
+
+/* Classes tab + owner screens */
+#page-classes{overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:0 16px 24px;}
+.mm-head{position:sticky;top:0;z-index:2;display:flex;align-items:baseline;gap:10px;
+  margin:0 -16px 14px;padding:calc(env(safe-area-inset-top) + 12px) 16px 10px;
+  background:var(--panel);border-bottom:1px solid var(--line);}
+.mm-head h1{font-size:22px;color:var(--gold);}
+.mm-head-sub{color:var(--muted);font-size:13px;}
+.mm-empty{text-align:center;padding:40px 10px;color:var(--muted);font-size:16px;line-height:1.5;}
+.mm-foot{margin-top:28px;gap:2px;}
+.mm-foot a{display:inline-flex;align-items:center;}
+.mm-p{font-size:15px;line-height:1.45;margin:10px 0;color:var(--text);}
+.mm-wait{text-align:center;}
+.mm-wait .menu{text-align:left;margin-top:14px;}
+.mm-wait-ico{font-size:40px;margin-bottom:6px;}
+.mm-menu{margin-top:14px;}
+.banner.err{background:#3a1f1c;border-color:#6b2f28;}
+
+/* Skeleton loaders */
+.skel{background:linear-gradient(90deg,var(--panel) 0%,var(--field) 50%,var(--panel) 100%);
+  background-size:200% 100%;animation:mm-shimmer 1.2s linear infinite;border-radius:10px;}
+.skel-line{height:14px;margin:14px 0 10px;}
+.skel-item{height:60px;margin-bottom:8px;border-radius:12px;}
+.w30{width:30%;} .w40{width:40%;} .w60{width:60%;}
+.mm-map-skel{position:absolute;inset:0;z-index:1;background:var(--bg);}
+.mm-map-skel::after{content:'';position:absolute;inset:30% 20%;border-radius:20px;
+  background:linear-gradient(90deg,var(--panel) 0%,var(--field) 50%,var(--panel) 100%);
+  background-size:200% 100%;animation:mm-shimmer 1.2s linear infinite;}
+@keyframes mm-shimmer{from{background-position:200% 0;}to{background-position:-200% 0;}}
+@media (prefers-reduced-motion:reduce){.skel,.mm-map-skel::after{animation:none;}}
+
+/* Add to Home Screen hint */
+/* top of the screen, under the map bar, so it never covers the footer links */
+.mm-a2hs{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 62px);z-index:30;
+  display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--gold);
+  border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.5);}
+.mm-a2hs button{flex-shrink:0;min-width:44px;min-height:44px;background:var(--gold);color:#0f1117;border:0;
+  border-radius:10px;font-weight:700;font-family:inherit;font-size:15px;}
+
+/* Terms / Privacy pages */
+body.mm-doc{display:block;height:auto;overflow:auto;
+  padding:calc(env(safe-area-inset-top) + 20px) calc(env(safe-area-inset-right) + 20px)
+    calc(env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + 20px);}
+body.mm-doc a{color:var(--gold);display:inline-flex;align-items:center;min-height:44px;}
+
+/* Landscape notch sides */
+.matmap #page-view, .matmap #page-classes{
+  padding-left:calc(env(safe-area-inset-left) + 16px);padding-right:calc(env(safe-area-inset-right) + 16px);}
