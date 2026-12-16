@@ -110,10 +110,35 @@ body.mm-doc a{color:var(--gold);display:inline-flex;align-items:center;min-heigh
   padding-left:calc(env(safe-area-inset-left) + 16px);padding-right:calc(env(safe-area-inset-right) + 16px);}
 
 /* Class Feed */
-.mm-postbar{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;}
-.mm-postbtn{margin-top:0;display:flex;align-items:center;justify-content:center;text-decoration:none;color:#0f1117 !important;}
+.pill.blue{background:#16263f;color:#7fb2ff;}
+.mm-seg{display:flex;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:3px;margin-bottom:14px;}
+.mm-seg button{flex:1;min-height:44px;border:0;border-radius:9px;background:none;color:var(--muted);
+  font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;}
+.mm-seg button[aria-selected="true"]{background:var(--gold);color:#0f1117;}
+.mm-feed[data-view="schedule"] .mm-col-announcements,
+.mm-feed[data-view="announcements"] .mm-col-schedule{display:none;}
+.mm-col-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;}
+.mm-col-head h2{margin:0;}
+.mm-newbtn{display:none;width:auto;margin-top:0;padding:10px 16px;min-height:44px;}
+/* Floating "+" (owners, phones): above the tab bar, inside the safe area. */
+.mm-fab{position:fixed;z-index:15;width:56px;height:56px;border-radius:50%;border:0;
+  right:calc(env(safe-area-inset-right) + 16px);
+  bottom:calc(env(safe-area-inset-bottom) + 72px);
+  background:var(--gold);color:#0f1117;font-size:32px;font-weight:600;line-height:1;font-family:inherit;
+  box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;display:flex;align-items:center;justify-content:center;}
+body:not([data-screen="feed"]) .mm-fab{display:none;}
+/* The full app styles its own #page-feed as a flex column; MatMap needs a plain block. */
+.matmap #page-feed{display:block;}
+#feed-root{padding-bottom:84px;}
+@media (min-width:768px){
+  #feed-root.account{max-width:1100px;padding-bottom:0;}
+  .mm-seg, .mm-fab{display:none !important;}
+  .mm-feed{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;align-items:start;}
+  .mm-feed .mm-col{display:block !important;}
+  .mm-col-schedule{position:sticky;top:76px;max-height:calc(100dvh - 180px);overflow-y:auto;}
+  .mm-newbtn{display:inline-flex;align-items:center;}
+}
 .mm-pinned{background:var(--panel);border:1px solid var(--gold);border-radius:14px;padding:14px 12px 6px;margin-bottom:8px;}
-.mm-pinned h2{margin-top:0;}
 .mm-pinned .item{background:var(--bg);}
 .mm-ann{padding:14px;}
 .mm-ann-head{display:flex;align-items:center;gap:10px;}

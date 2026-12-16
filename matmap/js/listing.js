@@ -20,7 +20,8 @@ export function itemHtml(it, { showGym = true } = {}) {
   return `<div class="item mm-item ${it.cancelled ? 'cancelled' : ''}">
     <div class="item-main">
       <b>${esc(time)}</b> ${esc(it.title)}
-      ${it.type === 'mat' ? `<span class="pill ${it.cancelled ? 'red' : 'green'}">${it.cancelled ? 'Cancelled' : 'Open mat'}</span>` : ''}
+      ${it.type === 'mat' ? `<span class="pill ${it.cancelled ? 'red' : 'green'}">${it.cancelled ? 'Cancelled' : 'Open mat'}</span>`
+        : '<span class="pill blue">Scheduled class</span>'}
       <div class="small left">${esc(sub)}</div>
     </div>
     ${it.cancelled ? '' : `<a class="mini mm-cal" href="${icsHref(it)}" data-name="${esc(slug(`${it.title}-${it.gym.name}`))}" aria-label="Add ${esc(it.title)} to calendar">+ Calendar</a>`}

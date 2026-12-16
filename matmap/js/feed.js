@@ -2,11 +2,16 @@
 // every gym you're an approved member of, newest first. The database only
 // returns announcements you're allowed to read.
 import { supabase } from '../../js/supabase.js';
-import { esc, friendlyError, timeAgo, viewPhoto } from '../../js/ui.js';
+import { esc, friendlyError, timeAgo, viewPhoto, sheet } from '../../js/ui.js';
 import { loadGyms, upcoming } from './data.js';
 import { itemHtml, dayLabel } from './listing.js';
 import { session, activeGyms, ownedGyms, isReady } from './session.js';
 import { deleteAnnouncement } from './owner.js';
+import { get, set } from './store.js';
+
+// Phones show one column at a time; this remembers which (default: announcements).
+const VIEWS = ['schedule', 'announcements'];
+const savedView = () => { const v = get('feed-view', 'announcements'); return VIEWS.includes(v) ? v : 'announcements'; };
 
 const PAGE = 50;
 let drawSeq = 0;
@@ -56,17 +61,41 @@ export async function showFeed(root) {
 
   const owns = new Set(ownedGyms(s).map((r) => r.school_id));
   const days = upcoming(sched, { only: ids, days: 7 });
+  const view = savedView();
+  // Phones: [Schedule | Announcements] toggle. 768px and wider: both, side by side.
   root.innerHTML = `
-    ${owns.size ? `<div class="mm-postbar">${[...owns].map((id) => `<a class="btn mm-postbtn" href="#/school/${id}/post">+ Announcement${owns.size > 1 ? ` · ${esc(gyms.find((r) => r.school_id === id)?.school.name)}` : ''}</a>`).join('')}</div>` : ''}
-    <section class="mm-pinned" aria-label="Classes this week">
-      <h2 class="mt0">📌 This week</h2>
-      ${days.length ? days.map((d) => `<div class="day"><div class="day-name">${esc(dayLabel(d.date))}</div>
-        ${d.items.map((it) => itemHtml(it, { showGym: ids.length > 1 })).join('')}</div>`).join('')
-        : '<p class="sub">No classes or open mats posted for the next 7 days.</p>'}
-    </section>
-    <h2>Announcements</h2>
-    ${posts.length ? posts.map((a) => card(a, owns.has(a.school_id), signed)).join('')
-      : '<p class="sub mm-none">No announcements yet.</p>'}`;
+    <div class="mm-seg" role="tablist" aria-label="Class Feed view">
+      ${VIEWS.map((v) => `<button role="tab" data-view="${v}" aria-selected="${v === view}">${v === 'schedule' ? 'Schedule' : 'Announcements'}</button>`).join('')}
+    </div>
+    <div class="mm-feed" data-view="${view}">
+      <section class="mm-col mm-col-schedule mm-pinned" aria-label="Classes this week">
+        <h2 class="mt0">📌 This week</h2>
+        ${days.length ? days.map((d) => `<div class="day"><div class="day-name">${esc(dayLabel(d.date))}</div>
+          ${d.items.map((it) => itemHtml(it, { showGym: ids.length > 1 })).join('')}</div>`).join('')
+          : '<p class="sub">No classes or open mats posted for the next 7 days.</p>'}
+      </section>
+      <section class="mm-col mm-col-announcements" aria-label="Announcements">
+        <div class="mm-col-head"><h2 class="mt0">Announcements</h2>
+          ${owns.size ? '<button class="btn mm-newbtn" data-new>+ New</button>' : ''}</div>
+        ${posts.length ? posts.map((a) => card(a, owns.has(a.school_id), signed)).join('')
+          : '<p class="sub mm-none">No announcements yet.</p>'}
+      </section>
+    </div>
+    ${owns.size ? '<button class="mm-fab" data-new aria-label="New announcement">+</button>' : ''}`;
+
+  root.querySelectorAll('.mm-seg [data-view]').forEach((b) => { b.onclick = () => {
+    const v = b.dataset.view;
+    set('feed-view', v);
+    root.querySelector('.mm-feed').dataset.view = v;
+    root.querySelectorAll('.mm-seg [data-view]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+  }; });
+  root.querySelectorAll('[data-new]').forEach((b) => { b.onclick = async () => {
+    // One gym: straight to the composer. More than one: ask which.
+    const list = [...owns];
+    const id = list.length === 1 ? list[0]
+      : await sheet(list.map((x) => ({ label: gyms.find((r) => r.school_id === x)?.school.name || 'Gym', value: x })), 'Post to which gym?');
+    if (id) location.hash = `#/school/${id}/post`;
+  }; });
 
   root.querySelectorAll('[data-photo]').forEach((img) => {
     img.onclick = () => viewPhoto(signed.get(img.dataset.photo) || img.src);
