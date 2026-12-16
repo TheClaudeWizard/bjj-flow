@@ -33,7 +33,7 @@ const toOwner = () => '#/owner';
 const ROUTES = [
   [/^#\/owner$/, ownerView],
   [/^#\/school\/([0-9a-f-]{36})$/, ownerView],
-  [/^#\/school\/([0-9a-f-]{36})\/edit$/, (r, p, c) => editView(r, p, c, { roster: false })],
+  [/^#\/school\/([0-9a-f-]{36})\/edit$/, (r, p, c) => editView(r, p, c, { roster: false, brand: 'MatMap' })],
   [/^#\/school\/([0-9a-f-]{36})\/schedule$/, scheduleView],
   [/^#\/school\/([0-9a-f-]{36})\/openmats$/, openMatsView],
 ];
@@ -82,6 +82,23 @@ document.querySelectorAll('.tab').forEach((t) => {
 document.addEventListener('click', (e) => {
   const go = e.target.closest('[data-tab-go]');
   if (go) { currentTab = go.dataset.tabGo; closeView(); }
+});
+// "+ Calendar": hand the phone a real .ics file (the data: link is the fallback).
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a.mm-cal');
+  if (!a) return;
+  try {
+    const text = decodeURIComponent(a.getAttribute('href').split(',')[1]);
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
+    const dl = document.createElement('a');
+    dl.href = url;
+    dl.download = `${a.dataset.name || 'matmap-event'}.ics`;
+    document.body.appendChild(dl);
+    dl.click();
+    dl.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    e.preventDefault();
+  } catch { /* let the data: link open instead */ }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheetOpen()) closeSheet(); });
 window.addEventListener('hashchange', route);

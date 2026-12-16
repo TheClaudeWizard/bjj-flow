@@ -106,7 +106,8 @@ export function wireForm(root, pin, onSubmit, { locked = false } = {}) {
 
 // ── #/school/:id/edit ─────────────────────────────────────────
 // roster: false hides the member-list setting (MatMap has no members).
-export async function editView(root, [id], ctx, { roster = true } = {}) {
+// brand: who to contact about locked fields.
+export async function editView(root, [id], ctx, { roster = true, brand = 'BJJ Flow' } = {}) {
   ctx.title('Edit gym');
   const { data: s, error } = await loadSchool(id);
   if (!ctx.alive()) return;
@@ -114,7 +115,7 @@ export async function editView(root, [id], ctx, { roster = true } = {}) {
   // Verified gyms: name, address and map pin can only be changed by BJJ Flow.
   const locked = s.status === 'verified';
   const LOCKED = ['name', 'address', 'city', 'state', 'zip', 'lat', 'lng'];
-  root.innerHTML = `${locked ? '<div class="banner">Name, address and map pin are locked on verified gyms. To change them, contact BJJ Flow.</div>' : ''}
+  root.innerHTML = `${locked ? `<div class="banner">Name, address and map pin are locked on verified gyms. To change them, contact ${esc(brand)}.</div>` : ''}
     ${schoolForm(s, { edit: true, roster })}`;
   if (locked) LOCKED.forEach((n) => { const el = root.querySelector(`#${n}`); if (el) el.disabled = true; });
   const pin = { lat: s.lat, lng: s.lng };

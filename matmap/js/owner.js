@@ -51,7 +51,8 @@ export async function ownerView(root, _params, ctx) {
 
   const gyms = (await mySchools()).filter((r) => r.status === 'active' && ['owner', 'coach'].includes(r.role));
   if (!ctx.alive()) return;
-  if (!gyms.length) return listGymStep(root, ctx);
+  // Only rejected listings (or none): let them list again.
+  if (!gyms.some((r) => r.school.status !== 'rejected')) return listGymStep(root, ctx, gyms.length > 0);
   await gymsHome(root, ctx, gyms, session.user.email);
 }
 
@@ -152,7 +153,7 @@ function birthdateStep(root, ctx) {
     <p class="sub">What's your date of birth? It's kept private. Gym owners must be 18 or older.</p>
     <form id="f">
       <label for="dob">Date of birth</label>
-      <input id="dob" type="date" required max="${new Date().toISOString().slice(0, 10)}">
+      <input id="dob" type="date" required max="${localToday()}">
       <button class="btn" type="submit">Continue</button>
       <div class="msg"></div>
     </form>
@@ -192,9 +193,10 @@ async function ensureUsername(uid) {
 }
 
 // ── List your gym ───────────────────────────────────────────
-function listGymStep(root, ctx) {
+function listGymStep(root, ctx, hadRejected = false) {
   ctx.title('List your gym');
-  root.innerHTML = `<h1>List your gym</h1>
+  root.innerHTML = `${hadRejected ? '<div class="banner">Your last listing wasn\'t approved. You can send a new one, or use "Send feedback" to ask why.</div>' : ''}
+    <h1>List your gym</h1>
     <p class="sub">We check every gym before it goes on the map. Until then only you can see it.</p>
     ${schoolForm()}`;
   const pin = { lat: null, lng: null };
@@ -204,6 +206,11 @@ function listGymStep(root, ctx) {
     ctx.go('#/owner', { replace: true });
     ctx.reload();
   });
+}
+
+function localToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 async function signOut(ctx) {

@@ -23,7 +23,7 @@ export function itemHtml(it, { showGym = true } = {}) {
       ${it.type === 'mat' ? `<span class="pill ${it.cancelled ? 'red' : 'green'}">${it.cancelled ? 'Cancelled' : 'Open mat'}</span>` : ''}
       <div class="small left">${esc(sub)}</div>
     </div>
-    ${it.cancelled ? '' : `<a class="mini mm-cal" href="${icsHref(it)}" aria-label="Add ${esc(it.title)} to calendar">+ Calendar</a>`}
+    ${it.cancelled ? '' : `<a class="mini mm-cal" href="${icsHref(it)}" data-name="${esc(slug(`${it.title}-${it.gym.name}`))}" aria-label="Add ${esc(it.title)} to calendar">+ Calendar</a>`}
   </div>`;
 }
 
@@ -36,8 +36,10 @@ export function gymLinks(g) {
   return { where, maps, tel, web };
 }
 
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'matmap-event';
+
 // ── .ics (opens the "Add to Calendar" screen on iPhone) ──────
-const icsText = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
+const icsText = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/\r?\n|\r/g, '\\n').replace(/([,;])/g, '\\$1');
 const icsUtc = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 
 export function icsHref(it) {
@@ -55,5 +57,17 @@ export function icsHref(it) {
     `DESCRIPTION:${icsText([typeLabel(it), it.type === 'mat' ? fmtFee(it.fee) : it.instructor, it.details].filter(Boolean).join('\n'))}`,
     'END:VEVENT', 'END:VCALENDAR',
   ].filter(Boolean);
-  return `data:text/calendar;charset=utf-8,${encodeURIComponent(lines.join('\r\n'))}`;
+  return `data:text/calendar;charset=utf-8,${encodeURIComponent(lines.map(fold).join('\r\n'))}`;
+}
+
+// Calendar files want lines of at most 75 bytes; longer ones continue after CRLF + space.
+function fold(line) {
+  const out = [];
+  let cur = '';
+  for (const ch of line) {
+    if (new TextEncoder().encode(cur + ch).length > (out.length ? 74 : 75)) { out.push(cur); cur = ''; }
+    cur += ch;
+  }
+  out.push(cur);
+  return out.join('\r\n ');
 }
