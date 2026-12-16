@@ -1,10 +1,11 @@
 // MatMap shell: Map + Classes tabs for visitors, a small owner area, and
 // its own service worker. Separate from the full BJJ Flow app at the root.
 import { MATMAP_VERSION, FEEDBACK_EMAIL } from './config.js';
-import { showMap, sheetOpen, closeSheet } from './map.js';
+import { showMap, sheetOpen, closeSheet, redrawFollows } from './map.js';
 import { showClasses } from './classes.js';
 import { ownerView } from './owner.js';
 import { get, set } from './store.js';
+import { onOwnerChange } from './owner-state.js';
 import { editView } from '../../js/gym-form.js';
 import { scheduleView, openMatsView } from '../../js/gym-schedule.js';
 
@@ -18,6 +19,7 @@ if (!TABS.includes(currentTab)) currentTab = 'map';
 function showTab(name) {
   currentTab = TABS.includes(name) ? name : 'map';
   set('tab', currentTab);
+  document.body.dataset.screen = currentTab;
   document.querySelectorAll('.page').forEach((p) => { p.hidden = p.id !== `page-${currentTab}`; });
   document.querySelectorAll('.tab').forEach((t) => {
     const on = t.dataset.tab === currentTab;
@@ -58,6 +60,7 @@ function route() {
   };
   document.querySelectorAll('.page').forEach((p) => { if (p !== viewPage) p.hidden = true; });
   viewPage.hidden = false;
+  document.body.dataset.screen = 'view';
   viewPage.scrollTop = 0;
   document.getElementById('view-back').dataset.up = hash === '#/owner' ? '' : toOwner();
   viewRoot.innerHTML = '<div class="skel skel-line w60"></div><div class="skel skel-item"></div><div class="skel skel-item"></div>';
@@ -102,6 +105,15 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheetOpen()) closeSheet(); });
 window.addEventListener('hashchange', route);
+
+// Signed in and running a gym: the footer link says "Manage my gym", and the
+// open tab redraws if their own gym was just followed for them.
+onOwnerChange((gyms, followed) => {
+  const link = document.getElementById('owner-link');
+  link.textContent = gyms.length ? 'Manage my gym' : 'Gym owner? Sign in';
+  if (followed) redrawFollows();
+  if (!location.hash && currentTab === 'classes') showClasses(document.getElementById('classes-root'));
+});
 
 // Footer bits: version, feedback.
 document.querySelectorAll('.mm-version').forEach((el) => { el.textContent = `MatMap ${MATMAP_VERSION}`; });

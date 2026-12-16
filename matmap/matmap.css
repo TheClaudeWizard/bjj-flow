@@ -60,6 +60,10 @@
   background:var(--panel);border-bottom:1px solid var(--line);}
 .mm-head h1{font-size:22px;color:var(--gold);}
 .mm-head-sub{color:var(--muted);font-size:13px;}
+.mm-empty-acts{display:flex;gap:10px;}
+.mm-empty-acts .btn{flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none;color:inherit;}
+.mm-empty-acts .btn:not(.ghost){color:#0f1117;}
+.mm-empty-acts .btn.ghost{color:var(--text);}
 .mm-empty{text-align:center;padding:40px 10px;color:var(--muted);font-size:16px;line-height:1.5;}
 .mm-foot{margin-top:28px;gap:2px;}
 .mm-foot a{display:inline-flex;align-items:center;}
@@ -84,7 +88,9 @@
 @media (prefers-reduced-motion:reduce){.skel,.mm-map-skel::after{animation:none;}}
 
 /* Add to Home Screen hint */
-/* top of the screen, under the map bar, so it never covers the footer links */
+/* top of the screen, under the map bar, so it never covers the footer links.
+   Only over the map: on other screens it would cover content. */
+body:not([data-screen="map"]) .mm-a2hs{display:none !important;}
 .mm-a2hs{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 62px);z-index:30;
   display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--gold);
   border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.5);}

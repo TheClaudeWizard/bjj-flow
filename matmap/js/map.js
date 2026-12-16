@@ -136,5 +136,12 @@ function closeSheet() {
   $('sheet-backdrop').hidden = true;
 }
 
+// Follows changed elsewhere (e.g. an owner's gym was followed for them): redraw.
+export function redrawFollows() {
+  if (!data) return;
+  drawMarkers();
+  drawList();
+}
+
 export function sheetOpen() { return !$('sheet').hidden; }
 export { closeSheet };

@@ -5,6 +5,7 @@ import { supabase } from '../../js/supabase.js';
 import { clearMe } from '../../js/state.js';
 import { schoolForm, wireForm, mySchools } from '../../js/gym-form.js';
 import { esc, setMsg, busy, friendlyError, ageFrom } from '../../js/ui.js';
+import { refreshOwner } from './owner-state.js';
 
 const OWNER_MIN_AGE = 18;
 let pendingEmail = '';
@@ -57,6 +58,7 @@ export async function ownerView(root, _params, ctx) {
 }
 
 async function gymsHome(root, ctx, gyms, email) {
+  refreshOwner(); // a gym may have just been verified: update links + follow it
   const tiers = await Promise.all(gyms.map((r) => (r.school.status === 'verified'
     ? supabase.rpc('school_has_tier', { p_school: r.school.id }).then((x) => x.data === true)
     : Promise.resolve(false))));
