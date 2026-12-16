@@ -201,7 +201,9 @@ export async function membersView(root, [id], ctx) {
   const active = people.filter((p) => p.status === 'active');
   const removed = people.filter((p) => p.status === 'removed');
   // Only owners can change roles. Coaches approve, decline and remove plain members.
+  // Coach/owner is adults only (the database enforces this too), so minors get no role picker.
   const roles = ['member', 'coach', 'owner'];
+  const canSetRole = (p) => isOwner && !p.is_minor;
   const canTouch = (p) => p.user_id !== user.id && (isOwner || p.role === 'member');
 
   root.innerHTML = `
@@ -213,7 +215,7 @@ export async function membersView(root, [id], ctx) {
     <h2>Members (${active.length})</h2>
     ${active.map((p) => `<div class="item"><div class="item-main">${who(p)}</div>
       <div class="item-acts">${canTouch(p)
-        ? `${isOwner ? `<select class="mini-sel" data-role="${p.member_id}">${options(roles, p.role)}</select>` : ''}
+        ? `${canSetRole(p) ? `<select class="mini-sel" data-role="${p.member_id}">${options(roles, p.role)}</select>` : ''}
            <button class="mini red" data-set="${p.member_id}" data-status="removed">Remove</button>`
         : `<span class="pill">${esc(p.role)}</span>`}</div></div>`).join('')}
     ${removed.length ? `<h2>Removed / declined</h2>${removed.map((p) => `<div class="item cancelled"><div class="item-main">${who(p)}</div>
