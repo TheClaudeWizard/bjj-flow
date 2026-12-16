@@ -72,6 +72,15 @@ export function formData(form) {
   return out;
 }
 
+// Whole years old on today's date, from "YYYY-MM-DD".
+export function ageFrom(iso) {
+  const b = new Date(iso + 'T00:00:00');
+  const t = new Date();
+  let a = t.getFullYear() - b.getFullYear();
+  if (t.getMonth() < b.getMonth() || (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())) a--;
+  return a;
+}
+
 export const blank = (v) => (v === '' || v == null ? null : v);
 
 // ── Open mat timing (all in the phone's own time zone) ───────

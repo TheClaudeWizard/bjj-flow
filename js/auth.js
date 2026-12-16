@@ -1,6 +1,7 @@
 // Account tab: email-code or password login, age gate, profile, my gyms.
 import { supabase, isConfigured } from './supabase.js';
 import { clearMe } from './state.js';
+import { ageFrom } from './ui.js';
 import { mySchools } from './schools.js';
 import { pendingCount } from './admin.js';
 import { prepareAvatar, uploadBlob, removeFiles } from './media.js';
@@ -285,14 +286,6 @@ function renderBirthdate() {
 async function blockDevice() {
   localStorage.setItem(AGE_BLOCK_KEY, '1');
   await supabase.auth.signOut(); // SIGNED_OUT re-renders into the blocked screen
-}
-
-function ageFrom(iso) {
-  const b = new Date(iso + 'T00:00:00');
-  const t = new Date();
-  let a = t.getFullYear() - b.getFullYear();
-  if (t.getMonth() < b.getMonth() || (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())) a--;
-  return a;
 }
 
 function renderEdit(p, first = false) {
