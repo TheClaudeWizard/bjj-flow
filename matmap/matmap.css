@@ -10,10 +10,14 @@
 .matmap .tab{font-size:12px;padding:8px 0;}
 
 /* Map tab */
-.mm-bar{align-items:center;}
-.mm-brand{font-weight:800;font-size:17px;color:var(--gold);margin-right:auto;
+.mm-bar{align-items:center;gap:6px;}
+.mm-bar .chip{white-space:nowrap;padding:9px 12px;min-width:44px;flex-shrink:0;}
+#near-me{width:44px;padding-left:0 !important;padding-right:0 !important;}
+@media (max-width:399px){.mm-bar{gap:4px;}.mm-bar .chip{padding:9px 9px;}.mm-brand{padding:8px 10px !important;font-size:16px !important;}.mm-beta{font-size:9px;padding:2px 4px;}}
+.mm-brand{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-weight:800;font-size:17px;color:var(--gold);margin-right:auto;
   background:rgba(15,17,23,.85);padding:8px 12px;border-radius:20px;
   -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);}
+.mm-mark{width:17px;height:26px;flex-shrink:0;}
 .mm-beta{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;
   color:#0f1117;background:var(--gold);border-radius:6px;padding:2px 5px;vertical-align:middle;margin-left:4px;}
 .mm-pin{padding:0;border:3px solid #0f1117;}
