@@ -25,22 +25,33 @@
       <div id="map-skel" class="mm-map-skel" aria-hidden="true"></div>
       <header class="map-bar mm-bar">
         <span class="mm-brand">MatMap <span class="mm-beta">Beta</span></span>
+        <button class="chip" id="mats-filter">Open mats</button>
         <button class="chip" id="list-toggle">List</button>
-        <button class="chip" id="near-me" aria-label="Near me">📍 Near me</button>
+        <button class="chip" id="near-me" aria-label="Near me">📍</button>
       </header>
       <div id="map-msg" class="map-msg" hidden></div>
       <div id="map-list" class="map-list mm-list" hidden></div>
       <footer class="mm-mapfoot">
-        <a href="#/owner" id="owner-link">Gym owner? Sign in</a>
+        <a href="#/profile" id="owner-link">Gym owner? Sign in</a>
         <a class="mm-feedback" href="#">Send feedback</a>
         <a href="terms.html">Terms</a>
         <a href="privacy.html">Privacy</a>
       </footer>
     </section>
 
-    <section id="page-classes" class="page" hidden>
-      <header class="mm-head"><h1>Classes <span class="mm-beta">Beta</span></h1><span class="mm-head-sub">Next 7 days</span></header>
-      <div id="classes-root" class="account"></div>
+    <section id="page-feed" class="page mm-tabpage" hidden>
+      <header class="mm-head"><h1>Class Feed <span class="mm-beta">Beta</span></h1></header>
+      <div id="feed-root" class="account"></div>
+      <footer class="account app-foot mm-foot">
+        <span class="mm-version"></span>
+        <a class="mm-feedback" href="#">Send feedback</a>
+        <span><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></span>
+      </footer>
+    </section>
+
+    <section id="page-profile" class="page mm-tabpage" hidden>
+      <header class="mm-head"><h1>Profile <span class="mm-beta">Beta</span></h1></header>
+      <div id="profile-root" class="account"></div>
       <footer class="account app-foot mm-foot">
         <span class="mm-version"></span>
         <a class="mm-feedback" href="#">Send feedback</a>
@@ -75,7 +86,8 @@
 
   <nav id="tabbar">
     <button class="tab" data-tab="map"><span class="tab-ico">📍</span>Map</button>
-    <button class="tab" data-tab="classes"><span class="tab-ico">🗓</span>Classes</button>
+    <button class="tab" data-tab="feed"><span class="tab-ico">📣</span>Class Feed</button>
+    <button class="tab" data-tab="profile"><span class="tab-ico">👤</span>Profile</button>
   </nav>
 
   <script type="module" src="js/app.js"></script>

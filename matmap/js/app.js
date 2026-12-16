@@ -1,18 +1,22 @@
-// MatMap shell: Map + Classes tabs for visitors, a small owner area, and
-// its own service worker. Separate from the full BJJ Flow app at the root.
+// MatMap shell: Map, Class Feed and Profile tabs, a hash router for the gym
+// owner screens, and its own service worker. Separate from the full BJJ Flow
+// app at the root.
 import { MATMAP_VERSION, FEEDBACK_EMAIL } from './config.js';
-import { showMap, openGym, sheetOpen, closeSheet, redrawFollows } from './map.js';
-import { showClasses } from './classes.js';
-import { ownerView } from './owner.js';
+import { showMap, openGym, sheetOpen, closeSheet, sessionChanged } from './map.js';
+import { showFeed } from './feed.js';
+import { showProfile } from './profile.js';
+import { gymHome, membersView, composeView, listGymView } from './owner.js';
+import { onSession, session, ownedGyms } from './session.js';
 import { get, set } from './store.js';
-import { onOwnerChange } from './owner-state.js';
 import { editView } from '../../js/gym-form.js';
 import { scheduleView, openMatsView } from '../../js/gym-schedule.js';
 
-const TABS = ['map', 'classes'];
+const TABS = ['map', 'feed', 'profile'];
 const viewPage = document.getElementById('page-view');
 const viewRoot = document.getElementById('view-root');
 const viewTitle = document.getElementById('view-title');
+const feedRoot = document.getElementById('feed-root');
+const profileRoot = document.getElementById('profile-root');
 let currentTab = get('tab', 'map');
 if (!TABS.includes(currentTab)) currentTab = 'map';
 
@@ -27,40 +31,46 @@ function showTab(name) {
     t.setAttribute('aria-current', on ? 'page' : 'false');
   });
   if (currentTab === 'map') showMap();
-  if (currentTab === 'classes') showClasses(document.getElementById('classes-root'));
+  if (currentTab === 'feed') showFeed(feedRoot);
+  if (currentTab === 'profile') showProfile(profileRoot);
 }
 
-// ── Router (owner screens only) ───────────────────────────────
-const toOwner = () => '#/owner';
+// ── Router ────────────────────────────────────────────────────
+// Each route: [pattern, view, where Back goes].
+const toGym = (id) => `#/school/${id}`;
 const ROUTES = [
-  [/^#\/owner$/, ownerView],
-  [/^#\/school\/([0-9a-f-]{36})$/, ownerView],
-  [/^#\/school\/([0-9a-f-]{36})\/edit$/, (r, p, c) => editView(r, p, c, { roster: false, brand: 'MatMap' })],
-  [/^#\/school\/([0-9a-f-]{36})\/schedule$/, scheduleView],
-  [/^#\/school\/([0-9a-f-]{36})\/openmats$/, openMatsView],
+  [/^#\/school\/([0-9a-f-]{36})$/, gymHome, () => ''],
+  [/^#\/school\/([0-9a-f-]{36})\/members$/, membersView, toGym],
+  [/^#\/school\/([0-9a-f-]{36})\/post(?:\/([0-9a-f-]{36}))?$/, composeView, toGym],
+  [/^#\/school\/([0-9a-f-]{36})\/edit$/, (r, p, c) => editView(r, p, c, { roster: false, brand: 'MatMap' }), toGym],
+  [/^#\/school\/([0-9a-f-]{36})\/schedule$/, scheduleView, toGym],
+  [/^#\/school\/([0-9a-f-]{36})\/openmats$/, openMatsView, toGym],
+  [/^#\/list-gym$/, listGymView, () => ''],
 ];
+// Links that just switch tab (and are dropped from the address).
+const TAB_LINKS = { '#/map': 'map', '#/feed': 'feed', '#/profile': 'profile', '#/owner': 'profile' };
 
 let seq = 0;
 function route() {
   const hash = location.hash;
   // Shared gym link: open the map on that gym, then drop the link from the address.
   const gymLink = hash.match(/^#\/gym\/([0-9a-f-]{36})$/);
-  if (gymLink) {
+  if (gymLink || TAB_LINKS[hash]) {
     history.replaceState(null, '', location.pathname + location.search);
     seq++;
     viewPage.hidden = true;
-    currentTab = 'map';
-    showTab('map');
-    openGym(gymLink[1]);
+    showTab(gymLink ? 'map' : TAB_LINKS[hash]);
+    if (gymLink) openGym(gymLink[1]);
     return;
   }
-  const match = ROUTES.map(([re, view]) => [hash.match(re), view]).find(([m]) => m);
+  const match = ROUTES.map(([re, view, up]) => [hash.match(re), view, up]).find(([m]) => m);
   if (!match) {
     viewPage.hidden = true;
     showTab(currentTab);
     return;
   }
-  const [m, view] = match;
+  const [m, view, up] = match;
+  const params = m.slice(1).filter((x) => x !== undefined);
   const my = ++seq;
   const ctx = {
     alive: () => my === seq,
@@ -73,9 +83,9 @@ function route() {
   viewPage.hidden = false;
   document.body.dataset.screen = 'view';
   viewPage.scrollTop = 0;
-  document.getElementById('view-back').dataset.up = hash === '#/owner' ? '' : toOwner();
+  document.getElementById('view-back').dataset.up = up(...params);
   viewRoot.innerHTML = '<div class="skel skel-line w60"></div><div class="skel skel-item"></div><div class="skel skel-item"></div>';
-  view(viewRoot, m.slice(1), ctx).catch((e) => {
+  view(viewRoot, params, ctx).catch((e) => {
     console.error(e);
     if (my === seq) viewRoot.innerHTML = '<p class="sub">Something went wrong loading this screen. Check your connection and try again.</p>';
   });
@@ -117,14 +127,18 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheetOpen()) closeSheet(); });
 window.addEventListener('hashchange', route);
 
-// Signed in and running a gym: the footer link says "Manage my gym", and the
-// open tab redraws if their own gym was just followed for them.
-onOwnerChange((gyms, followed) => {
+// Signed in / out, joined, approved: update the footer link and redraw the open tab.
+function sessionUi(s) {
+  const owned = ownedGyms(s)[0];
   const link = document.getElementById('owner-link');
-  link.textContent = gyms.length ? 'Manage my gym' : 'Gym owner? Sign in';
-  if (followed) redrawFollows();
-  if (!location.hash && currentTab === 'classes') showClasses(document.getElementById('classes-root'));
-});
+  link.textContent = owned ? 'Manage my gym' : s?.user ? 'Gym owner? List your gym' : 'Gym owner? Sign in';
+  link.href = owned ? `#/school/${owned.school_id}` : s?.user ? '#/list-gym' : '#/profile';
+  sessionChanged();
+  if (!location.hash && currentTab === 'feed') showFeed(feedRoot);
+  if (!location.hash && currentTab === 'profile') showProfile(profileRoot);
+}
+onSession(sessionUi);
+session().then(sessionUi).catch(() => {});
 
 // Footer bits: version, feedback.
 document.querySelectorAll('.mm-version').forEach((el) => { el.textContent = `MatMap ${MATMAP_VERSION}`; });

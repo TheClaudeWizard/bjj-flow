@@ -1,0 +1,106 @@
+// Class Feed tab: your gyms' next 7 days (pinned), then announcements from
+// every gym you're an approved member of, newest first. The database only
+// returns announcements you're allowed to read.
+import { supabase } from '../../js/supabase.js';
+import { esc, friendlyError, timeAgo, viewPhoto } from '../../js/ui.js';
+import { loadGyms, upcoming } from './data.js';
+import { itemHtml, dayLabel } from './listing.js';
+import { session, activeGyms, ownedGyms, isReady } from './session.js';
+import { deleteAnnouncement } from './owner.js';
+
+const PAGE = 50;
+let drawSeq = 0;
+
+export async function showFeed(root) {
+  const my = ++drawSeq;
+  let s;
+  try { s = await session(); } catch (e) { return fail(root, e, my); }
+  if (my !== drawSeq) return;
+  if (!s.user || !isReady(s)) {
+    root.innerHTML = `<div class="mm-empty"><p>Request to join a gym on the map.</p>
+      <p class="mm-p">Members see their gym's schedule and announcements here.</p>
+      <div class="mm-empty-acts"><button class="btn" data-tab-go="map">Open the map</button>
+      <a class="btn ghost" href="#/profile">${s.user ? 'Finish profile' : 'Sign in'}</a></div></div>`;
+    return;
+  }
+  const gyms = activeGyms(s);
+  const waiting = (s.gyms || []).filter((r) => r.status === 'requested');
+  if (!gyms.length) {
+    root.innerHTML = `<div class="mm-empty"><p>Request to join a gym on the map.</p>
+      ${waiting.length ? `<p class="mm-p">Waiting for ${esc(waiting.map((r) => r.school.name).join(', '))} to approve you.</p>` : ''}
+      <div class="mm-empty-acts"><button class="btn" data-tab-go="map">Open the map</button></div></div>`;
+    return;
+  }
+  root.innerHTML = skeleton();
+  const ids = gyms.map((r) => r.school_id);
+  let sched, posts;
+  try {
+    [sched, posts] = await Promise.all([
+      loadGyms(ids),
+      supabase.from('gym_announcements')
+        .select('id,school_id,body,photo_path,thumb_path,created_at,updated_at,school:schools(name,logo_path)')
+        .order('created_at', { ascending: false }).limit(PAGE)
+        .then((r) => { if (r.error) throw r.error; return r.data || []; }),
+    ]);
+  } catch (e) { return fail(root, e, my); }
+  if (my !== drawSeq) return;
+
+  // Photo links: 1-hour signed links, one request for the whole page.
+  const paths = posts.flatMap((a) => [a.thumb_path, a.photo_path]).filter(Boolean);
+  const signed = new Map();
+  if (paths.length) {
+    const { data } = await supabase.storage.from('media-private').createSignedUrls(paths, 3600);
+    (data || []).forEach((d) => { if (d.signedUrl) signed.set(d.path, d.signedUrl); });
+  }
+  if (my !== drawSeq) return;
+
+  const owns = new Set(ownedGyms(s).map((r) => r.school_id));
+  const days = upcoming(sched, { only: ids, days: 7 });
+  root.innerHTML = `
+    ${owns.size ? `<div class="mm-postbar">${[...owns].map((id) => `<a class="btn mm-postbtn" href="#/school/${id}/post">+ Announcement${owns.size > 1 ? ` · ${esc(gyms.find((r) => r.school_id === id)?.school.name)}` : ''}</a>`).join('')}</div>` : ''}
+    <section class="mm-pinned" aria-label="Classes this week">
+      <h2 class="mt0">📌 This week</h2>
+      ${days.length ? days.map((d) => `<div class="day"><div class="day-name">${esc(dayLabel(d.date))}</div>
+        ${d.items.map((it) => itemHtml(it, { showGym: ids.length > 1 })).join('')}</div>`).join('')
+        : '<p class="sub">No classes or open mats posted for the next 7 days.</p>'}
+    </section>
+    <h2>Announcements</h2>
+    ${posts.length ? posts.map((a) => card(a, owns.has(a.school_id), signed)).join('')
+      : '<p class="sub mm-none">No announcements yet.</p>'}`;
+
+  root.querySelectorAll('[data-photo]').forEach((img) => {
+    img.onclick = () => viewPhoto(signed.get(img.dataset.photo) || img.src);
+  });
+  root.querySelectorAll('[data-del]').forEach((b) => { b.onclick = async () => {
+    const a = posts.find((x) => x.id === b.dataset.del);
+    if (a && await deleteAnnouncement(a)) showFeed(root);
+  }; });
+}
+
+function card(a, mine, signed) {
+  const name = a.school?.name || 'Your gym';
+  const thumb = a.thumb_path ? signed.get(a.thumb_path) : (a.photo_path ? signed.get(a.photo_path) : '');
+  return `<article class="card mm-ann">
+    <header class="mm-ann-head">
+      <span class="mm-logo" aria-hidden="true">${esc(initials(name))}</span>
+      <div><b>${esc(name)}</b><div class="small left">${esc(timeAgo(a.created_at))}${a.updated_at && new Date(a.updated_at) - new Date(a.created_at) > 60e3 ? ' · edited' : ''}</div></div>
+      ${mine ? `<div class="mm-ann-acts"><a class="mini" href="#/school/${a.school_id}/post/${a.id}">Edit</a>
+        <button class="mini red" data-del="${a.id}">Delete</button></div>` : ''}
+    </header>
+    <p class="mm-ann-body">${esc(a.body)}</p>
+    ${thumb ? `<img class="mm-ann-photo" src="${esc(thumb)}" alt="Photo from ${esc(name)}" loading="lazy" data-photo="${esc(a.photo_path || '')}">` : ''}
+  </article>`;
+}
+
+// No gym logos are uploaded yet, so the "logo" is the gym's initials.
+const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '·';
+
+function fail(root, e, my) {
+  if (my !== drawSeq) return;
+  root.innerHTML = `<div class="banner err">Couldn't load your feed: ${esc(friendlyError(e))}</div>
+    <button class="btn ghost" id="retry">Try again</button>`;
+  root.querySelector('#retry').onclick = () => showFeed(root);
+}
+
+const skeleton = () => `<div class="skel skel-line w40"></div><div class="skel skel-item"></div><div class="skel skel-item"></div>
+  <div class="skel skel-line w30"></div><div class="skel mm-skel-card"></div>`;

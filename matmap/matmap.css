@@ -55,7 +55,7 @@
 .mm-link{display:block;margin-top:6px;color:var(--text);word-break:break-all;user-select:all;-webkit-user-select:all;}
 
 /* Classes tab + owner screens */
-#page-classes{overflow-y:auto;-webkit-overflow-scrolling:touch;
+#page-classes, .mm-tabpage{overflow-y:auto;-webkit-overflow-scrolling:touch;
   padding:0 16px 24px;}
 .mm-head{position:sticky;top:0;z-index:2;display:flex;align-items:baseline;gap:10px;
   margin:0 -16px 14px;padding:calc(env(safe-area-inset-top) + 12px) 16px 10px;
@@ -106,5 +106,43 @@ body.mm-doc{display:block;height:auto;overflow:auto;
 body.mm-doc a{color:var(--gold);display:inline-flex;align-items:center;min-height:44px;}
 
 /* Landscape notch sides */
-.matmap #page-view, .matmap #page-classes{
+.matmap #page-view, .matmap .mm-tabpage{
   padding-left:calc(env(safe-area-inset-left) + 16px);padding-right:calc(env(safe-area-inset-right) + 16px);}
+
+/* Class Feed */
+.mm-postbar{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;}
+.mm-postbtn{margin-top:0;display:flex;align-items:center;justify-content:center;text-decoration:none;color:#0f1117 !important;}
+.mm-pinned{background:var(--panel);border:1px solid var(--gold);border-radius:14px;padding:14px 12px 6px;margin-bottom:8px;}
+.mm-pinned h2{margin-top:0;}
+.mm-pinned .item{background:var(--bg);}
+.mm-ann{padding:14px;}
+.mm-ann-head{display:flex;align-items:center;gap:10px;}
+.mm-ann-head > div:nth-child(2){flex:1;min-width:0;}
+.mm-logo{flex-shrink:0;width:40px;height:40px;border-radius:50%;background:var(--gold);color:#0f1117;
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;}
+.mm-ann-acts{display:flex;gap:6px;}
+.mm-ann-body{margin-top:10px;font-size:15px;line-height:1.45;white-space:pre-wrap;word-break:break-word;}
+.mm-ann-photo{display:block;width:100%;margin-top:10px;border-radius:12px;cursor:zoom-in;background:var(--field);}
+.mm-skel-card{height:140px;border-radius:14px;}
+.mm-none{text-align:center;padding:16px 0;}
+.mm-empty .mm-p{color:var(--muted);}
+
+/* Join area in the gym sheet */
+.mm-join{margin-top:6px;}
+.mm-state{margin-top:14px;font-size:15px;color:var(--muted);}
+.mm-state.ok{color:var(--green);font-weight:600;}
+.mm-join .btn.ghost{display:flex;align-items:center;justify-content:center;text-decoration:none;}
+
+/* Profile */
+.mm-profile .handle{margin-bottom:4px;}
+.mm-belt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.mm-belt .belt{margin-top:0;}
+.mm-belt .small{margin-top:0;}
+
+/* Members + compose */
+.mm-member{align-items:flex-start;}
+.mm-beltrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+.matmap .account select.mini-sel{min-height:44px;font-size:16px;}
+.mm-pic{margin-top:14px;}
+.mm-preview{display:block;max-width:100%;max-height:260px;border-radius:12px;}
+.file-btn{display:flex;align-items:center;justify-content:center;}

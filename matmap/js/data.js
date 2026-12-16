@@ -10,33 +10,45 @@ let loadedAt = 0;
 
 export function invalidate() { cache = null; }
 
+// Test gyms stay off MatMap's public map (they still show in the full app).
+// A gym counts as a test gym when its name starts with "test" + "_", "-",
+// a space or the end, e.g. "test_Gym", "Test gym", "TEST". ("Testa BJJ" is fine.)
+export const isTestGym = (g) => /^test(?:[\s_-]|$)/i.test((g?.name || '').trim());
+
 export function loadAll({ force = false } = {}) {
   if (!force && cache && Date.now() - loadedAt < FRESH_MS) return cache;
+  const p = fetchGyms(null).then((d) => { loadedAt = Date.now(); return d; });
+  cache = p;
+  p.catch(() => { if (cache === p) cache = null; });
+  return p;
+}
+
+// Your own gyms for the Class Feed (test gyms included, so testing works).
+export function loadGyms(ids) {
+  return ids.length ? fetchGyms(ids) : Promise.resolve({ gyms: [], byId: new Map(), classes: [], mats: [] });
+}
+
+async function fetchGyms(ids) {
   const until = new Date(Date.now() + 8 * 86400e3).toISOString();
-  cache = Promise.all([
-    supabase.from('schools').select(PUBLIC_COLS).eq('status', 'verified').order('name'),
-    supabase.from('classes')
-      .select('id,school_id,title,day_of_week,start_time,end_time,kind,instructor')
-      .eq('active', true).order('start_time'),
-    supabase.from('open_mats')
-      .select('id,school_id,starts_at,ends_at,title,details,gi_nogi,drop_in_fee_cents,status')
-      .gte('starts_at', startOfToday()).lte('starts_at', until).order('starts_at'),
-  ]).then(([s, c, o]) => {
-    const err = s.error || c.error || o.error;
-    if (err) throw err;
-    // Signed-in gym staff can also read their own unverified gym's rows: drop them here.
-    const gyms = (s.data || []).filter((g) => g.lat != null && g.lng != null);
-    const ids = new Set(gyms.map((g) => g.id));
-    loadedAt = Date.now();
-    return {
-      gyms,
-      byId: new Map(gyms.map((g) => [g.id, g])),
-      classes: (c.data || []).filter((x) => ids.has(x.school_id)),
-      mats: (o.data || []).filter((x) => ids.has(x.school_id)),
-    };
-  });
-  cache.catch(() => { cache = null; });
-  return cache;
+  let s = supabase.from('schools').select(PUBLIC_COLS).eq('status', 'verified').order('name');
+  let c = supabase.from('classes').select('id,school_id,title,day_of_week,start_time,end_time,kind,instructor')
+    .eq('active', true).order('start_time');
+  let o = supabase.from('open_mats')
+    .select('id,school_id,starts_at,ends_at,title,details,gi_nogi,drop_in_fee_cents,status')
+    .gte('starts_at', startOfToday()).lte('starts_at', until).order('starts_at');
+  if (ids) { s = s.in('id', ids); c = c.in('school_id', ids); o = o.in('school_id', ids); }
+  const [sr, cr, or] = await Promise.all([s, c, o]);
+  const err = sr.error || cr.error || or.error;
+  if (err) throw err;
+  // Signed-in gym staff can also read their own unverified gym's rows: drop them here.
+  const gyms = (sr.data || []).filter((g) => g.lat != null && g.lng != null && (ids || !isTestGym(g)));
+  const keep = new Set(gyms.map((g) => g.id));
+  return {
+    gyms,
+    byId: new Map(gyms.map((g) => [g.id, g])),
+    classes: (cr.data || []).filter((x) => keep.has(x.school_id)),
+    mats: (or.data || []).filter((x) => keep.has(x.school_id)),
+  };
 }
 
 // Everything happening in the next `days` days (today first), as
