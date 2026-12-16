@@ -3,7 +3,7 @@
 // Bump CACHE only when the SHELL list changes. It only deletes caches that
 // start with "matmap-", never the full app's.
 
-const CACHE = 'matmap-v3';
+const CACHE = 'matmap-v4';
 const PREFIX = 'matmap-';
 const SHELL = [
   './',
@@ -24,6 +24,10 @@ const SHELL = [
   'js/session.js',
   'icons/icon-192.png',
   'icons/apple-touch-icon.png',
+  'icons/matmap-logo.svg',
+  'icons/favicon.svg',
+  'icons/favicon-32.png',
+  'icons/favicon-16.png',
   // Shared with the full app (reused, not copied).
   '../css/app.css',
   '../js/supabase.js',
