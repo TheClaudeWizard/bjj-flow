@@ -448,6 +448,8 @@ async function renderProfile(p, email) {
 
 function friendly(error) {
   const m = error.message || '';
+  // Our own database errors are short codes with a readable hint attached.
+  if (error.hint && /^[a-z_]+$/.test(m)) return error.hint;
   if (/rate limit|too many|security purposes/i.test(m)) {
     return 'Too many codes sent. Wait a few minutes and try again.';
   }

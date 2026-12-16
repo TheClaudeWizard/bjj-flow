@@ -1,13 +1,16 @@
-// Map tab: verified gyms, a bottom sheet per gym, and "near me".
+// Map tab: verified gyms (no test gyms), an "open mats this week" filter,
+// "near me", and a bottom sheet per gym with "Request to join".
 // No locations are ever stored or sent: "near me" only moves the map.
+import { supabase } from '../../js/supabase.js';
 import { loadMapLib, MAP_STYLE, HOME_CENTER, HOME_ZOOM } from '../../js/geo.js';
-import { esc, friendlyError } from '../../js/ui.js';
+import { esc, friendlyError, busy } from '../../js/ui.js';
 import { loadAll, upcoming } from './data.js';
-import { itemHtml, dayLabel, gymLinks } from './listing.js';
-import { isFollowing, toggleFollow } from './store.js';
+import { itemHtml, dayLabel, gymLinks, shareGym } from './listing.js';
+import { session, refresh as refreshSession, isReady, membership } from './session.js';
+import { set } from './store.js';
 
 const $ = (id) => document.getElementById(id);
-let map, maplibregl, markers = [], started = false, data = null;
+let map, maplibregl, markers = [], started = null, data = null, onlyMats = false, openId = null;
 
 function msg(text) {
   const el = $('map-msg');
@@ -16,14 +19,30 @@ function msg(text) {
 }
 
 export function showMap() {
-  if (!started) start();
+  if (!started) started = start();
   else refresh();
+  return started;
+}
+
+// Opened from a shared gym link: show that gym's sheet once gyms are loaded.
+export async function openGym(id) {
+  await showMap();
+  if (!data) return; // load failed; the map shows the error
+  if (!data.byId.has(id)) { msg("That gym isn't on the map right now."); return; }
+  const g = data.byId.get(id);
+  if (map) map.jumpTo({ center: [g.lng, g.lat], zoom: 12 });
+  openSheet(id);
 }
 
 async function start() {
-  started = true;
   $('near-me').onclick = nearMe;
   $('list-toggle').onclick = toggleList;
+  $('mats-filter').onclick = () => {
+    onlyMats = !onlyMats;
+    $('mats-filter').classList.toggle('on', onlyMats);
+    drawMarkers();
+    drawList();
+  };
   $('sheet-close').onclick = closeSheet;
   $('sheet-backdrop').onclick = closeSheet;
   try {
@@ -50,16 +69,21 @@ async function refresh({ fit = false } = {}) {
   }
   drawMarkers();
   drawList();
-  msg(data.gyms.length ? '' : 'No gyms on the map yet.');
   if (fit) fitToGyms();
 }
 
+// Gyms with an open mat in the next 7 days.
+const hasMat = (id) => data.mats.some((m) => m.school_id === id && m.status !== 'cancelled');
+const visible = () => (onlyMats ? data.gyms.filter((g) => hasMat(g.id)) : data.gyms);
+
 function drawMarkers() {
+  const list = visible();
+  msg(list.length ? '' : onlyMats ? 'No open mats posted for the next 7 days.' : 'No gyms on the map yet.');
   if (!map) return;
   markers.forEach((m) => m.remove());
-  markers = data.gyms.map((g) => {
+  markers = list.map((g) => {
     const el = document.createElement('button');
-    el.className = `pin mm-pin${isFollowing(g.id) ? ' has-mat' : ''}`;
+    el.className = `pin mm-pin${hasMat(g.id) ? ' has-mat' : ''}`;
     el.setAttribute('aria-label', g.name);
     el.onclick = (e) => { e.stopPropagation(); openSheet(g.id); };
     return new maplibregl.Marker({ element: el }).setLngLat([g.lng, g.lat]).addTo(map);
@@ -67,10 +91,10 @@ function drawMarkers() {
 }
 
 function drawList() {
-  $('map-list').innerHTML = data.gyms.map((g) => `<button class="item mm-row" data-gym="${g.id}">
-      <div class="item-main"><b>${esc(g.name)}</b>${isFollowing(g.id) ? ' <span class="pill gold">Following</span>' : ''}
+  $('map-list').innerHTML = visible().map((g) => `<button class="item mm-row" data-gym="${g.id}">
+      <div class="item-main"><b>${esc(g.name)}</b>${hasMat(g.id) ? ' <span class="pill green">Open mat</span>' : ''}
         <div class="small left">${esc([g.city, g.state].filter(Boolean).join(', '))}</div></div>
-      <span class="chev">›</span></button>`).join('') || '<p class="sub">No gyms yet.</p>';
+      <span class="chev">›</span></button>`).join('') || '<p class="sub">Nothing to show.</p>';
   $('map-list').querySelectorAll('[data-gym]').forEach((b) => { b.onclick = () => openSheet(b.dataset.gym); });
 }
 
@@ -101,9 +125,9 @@ function nearMe() {
 function openSheet(id) {
   const g = data?.byId.get(id);
   if (!g) return;
+  openId = id;
   const { where, maps, tel, web } = gymLinks(g);
   const days = upcoming(data, { only: [id], days: 7 });
-  const following = isFollowing(id);
   $('sheet-body').innerHTML = `
     <h2 class="mm-gym">${esc(g.name)}</h2>
     ${where ? `<p class="mm-addr">${esc(where)}</p>` : ''}
@@ -111,36 +135,82 @@ function openSheet(id) {
       <a class="mm-act" href="${esc(maps)}" target="_blank" rel="noopener">Directions</a>
       ${tel ? `<a class="mm-act" href="tel:${esc(tel)}">Call</a>` : ''}
       ${web ? `<a class="mm-act" href="${esc(web)}" target="_blank" rel="noopener">Website</a>` : ''}
+      <button class="mm-act" id="share">Share</button>
     </div>
-    <button class="btn ${following ? 'ghost' : ''}" id="follow">${following ? '✓ Following' : 'Follow'}</button>
-    <p class="small left">${following ? 'Its classes show on the Classes tab.' : 'Follow to see its classes on the Classes tab. Saved on this phone, no account.'}</p>
+    <div id="join" class="mm-join"><div class="skel skel-item"></div></div>
     ${g.description ? `<p class="mm-desc">${esc(g.description)}</p>` : ''}
     <h3 class="mm-h">Next 7 days</h3>
     ${days.length ? days.map((d) => `<div class="day"><div class="day-name">${esc(dayLabel(d.date))}</div>
       ${d.items.map((it) => itemHtml(it, { showGym: false })).join('')}</div>`).join('')
       : '<p class="sub">No classes or open mats posted for the next 7 days.</p>'}`;
-  $('follow').onclick = () => {
-    toggleFollow(id);
-    drawMarkers();
-    drawList();
-    openSheet(id);
-  };
+  $('share').onclick = () => shareGym(id, g.name);
+  drawJoin(id);
   $('sheet').hidden = false;
   $('sheet-backdrop').hidden = false;
+  document.body.classList.add('mm-sheet-open');
   $('sheet').scrollTop = 0;
   $('sheet-close').focus({ preventScroll: true });
 }
 
-function closeSheet() {
-  $('sheet').hidden = true;
-  $('sheet-backdrop').hidden = true;
+// "Request to join" and its states. The database checks everything again.
+async function drawJoin(id) {
+  const el = $('join');
+  let s;
+  try { s = await session(); } catch { s = null; }
+  if (openId !== id || !el.isConnected) return;
+  const m = membership(s, id);
+  const signIn = (label) => {
+    el.innerHTML = `<button class="btn" id="join-go">${label}</button>
+      <p class="small left">Members see the gym's announcements and schedule in Class Feed.</p>`;
+    el.querySelector('#join-go').onclick = () => { set('join-after', { id, at: Date.now() }); closeSheet(); location.hash = '#/profile'; };
+  };
+  if (!s?.user) return signIn('Sign in to request to join');
+  if (!isReady(s)) return signIn('Finish your profile to join');
+  if (m?.role === 'owner' && m.status === 'active') {
+    el.innerHTML = `<p class="mm-state">You run this gym.</p><a class="btn ghost" href="#/school/${id}">Manage my gym</a>`;
+    return;
+  }
+  if (m?.status === 'active') {
+    el.innerHTML = '<p class="mm-state ok">✓ You\'re a member</p><button class="link red" id="leave">Leave this gym</button>';
+  } else if (m?.status === 'requested') {
+    el.innerHTML = '<p class="mm-state">Request sent. The gym owner will approve you.</p><button class="link" id="leave">Cancel request</button>';
+  } else if (m?.status === 'removed') {
+    el.innerHTML = '<p class="mm-state">Talk to the gym if you\'d like to rejoin.</p>';
+    return;
+  } else {
+    el.innerHTML = '<button class="btn" id="request">Request to join</button><div class="msg"></div>';
+  }
+  el.querySelector('#request')?.addEventListener('click', async (e) => {
+    busy(e.target, true, 'Sending…');
+    const { error } = await supabase.from('school_members').insert({ school_id: id });
+    if (error) {
+      busy(e.target, false, 'Request to join');
+      el.querySelector('.msg').textContent = friendlyError(error);
+      el.querySelector('.msg').className = 'msg err';
+      return;
+    }
+    await refreshSession();
+    drawJoin(id);
+  });
+  el.querySelector('#leave')?.addEventListener('click', async () => {
+    if (!confirm(m.status === 'active' ? 'Leave this gym? You\'ll stop seeing its announcements.' : 'Cancel your request?')) return;
+    const { error } = await supabase.from('school_members').delete().eq('school_id', id).eq('user_id', s.user.id);
+    if (error) return alert(friendlyError(error));
+    await refreshSession();
+    drawJoin(id);
+  });
 }
 
-// Follows changed elsewhere (e.g. an owner's gym was followed for them): redraw.
-export function redrawFollows() {
-  if (!data) return;
-  drawMarkers();
-  drawList();
+function closeSheet() {
+  openId = null;
+  $('sheet').hidden = true;
+  $('sheet-backdrop').hidden = true;
+  document.body.classList.remove('mm-sheet-open');
+}
+
+// Session changed (signed in/out, joined): redraw the open sheet's join area.
+export function sessionChanged() {
+  if (openId && !$('sheet').hidden) drawJoin(openId);
 }
 
 export function sheetOpen() { return !$('sheet').hidden; }

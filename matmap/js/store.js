@@ -13,12 +13,6 @@ export function set(key, value) {
   try { localStorage.setItem(P + key, JSON.stringify(value)); return true; } catch { return false; }
 }
 
-// Gyms followed on this device (no account).
-export const follows = () => { const f = get('follows', []); return Array.isArray(f) ? f : []; };
-export const isFollowing = (id) => follows().includes(id);
-export function toggleFollow(id) {
-  const list = follows();
-  const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
-  set('follows', next);
-  return next.includes(id);
+export function remove(key) {
+  try { localStorage.removeItem(P + key); } catch { /* ignore */ }
 }
