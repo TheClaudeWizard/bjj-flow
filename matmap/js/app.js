@@ -6,7 +6,7 @@ import { showMap, openGym, sheetOpen, closeSheet, sessionChanged } from './map.j
 import { showFeed } from './feed.js';
 import { showProfile } from './profile.js';
 import { gymHome, membersView, composeView, listGymView } from './owner.js';
-import { onSession, session, ownedGyms } from './session.js';
+import { onSession, session, ownedGyms, activeGyms } from './session.js';
 import { get, set } from './store.js';
 import { editView } from '../../js/gym-form.js';
 import { scheduleView, openMatsView } from '../../js/gym-schedule.js';
@@ -42,7 +42,7 @@ const ROUTES = [
   [/^#\/school\/([0-9a-f-]{36})$/, gymHome, () => ''],
   [/^#\/school\/([0-9a-f-]{36})\/members$/, membersView, toGym],
   [/^#\/school\/([0-9a-f-]{36})\/post(?:\/([0-9a-f-]{36}))?$/, composeView, toGym],
-  [/^#\/school\/([0-9a-f-]{36})\/edit$/, (r, p, c) => editView(r, p, c, { roster: false, brand: 'MatMap' }), toGym],
+  [/^#\/school\/([0-9a-f-]{36})\/edit$/, (r, p, c) => editView(r, p, c, { roster: false, brand: 'MatMap', findLabel: 'Find on map' }), toGym],
   [/^#\/school\/([0-9a-f-]{36})\/schedule$/, scheduleView, toGym],
   [/^#\/school\/([0-9a-f-]{36})\/openmats$/, openMatsView, toGym],
   [/^#\/list-gym$/, listGymView, () => ''],
@@ -139,6 +139,10 @@ function sessionUi(s) {
   const link = document.getElementById('owner-link');
   link.textContent = owned ? 'Manage my gym' : s?.user ? 'Gym owner? List your gym' : 'Gym owner? Sign in';
   link.href = owned ? `#/school/${owned.school_id}` : s?.user ? '#/list-gym' : '#/profile';
+  // Header, right side: the gym you run, else your one gym, else how many.
+  const active = activeGyms(s);
+  const gymLabel = owned?.school.name || (active.length === 1 ? active[0].school.name : active.length > 1 ? `${active.length} gyms` : '');
+  document.querySelectorAll('.mm-head-gym').forEach((el) => { el.textContent = gymLabel; });
   if (!changed) return;
   sessionChanged();
   if (!location.hash && currentTab === 'feed') showFeed(feedRoot);

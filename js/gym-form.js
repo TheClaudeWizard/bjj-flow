@@ -22,7 +22,9 @@ export async function loadSchool(id) {
 }
 
 // ── Shared form for submit + edit ─────────────────────────────
-export function schoolForm(s = {}, { edit = false, roster = true } = {}) {
+const FIND_LABEL = '📍 Find on map';
+// findLabel: the "Find on map" button's text (MatMap passes one without the emoji).
+export function schoolForm(s = {}, { edit = false, roster = true, findLabel = FIND_LABEL } = {}) {
   return `<form id="f">
     <label for="name">Gym name</label>
     <input id="name" name="name" required minlength="2" maxlength="80" value="${esc(s.name)}">
@@ -34,7 +36,7 @@ export function schoolForm(s = {}, { edit = false, roster = true } = {}) {
     </div>
     <label for="zip">ZIP</label>
     <input id="zip" name="zip" inputmode="numeric" maxlength="12" value="${esc(s.zip)}">
-    <button type="button" class="btn ghost" id="find">📍 Find on map</button>
+    <button type="button" class="btn ghost" id="find">${esc(findLabel)}</button>
     <div id="pinbox" class="pinbox" hidden>
       <div id="pinmap" class="pinmap"></div>
       <p class="small left">Drag the pin (or tap the map) to put it on the front door.</p>
@@ -57,7 +59,7 @@ export function schoolForm(s = {}, { edit = false, roster = true } = {}) {
   </form>`;
 }
 
-export function wireForm(root, pin, onSubmit, { locked = false } = {}) {
+export function wireForm(root, pin, onSubmit, { locked = false, findLabel = FIND_LABEL } = {}) {
   let picker = null;
   const showPicker = async () => {
     root.querySelector('#pinbox').hidden = false;
@@ -80,7 +82,7 @@ export function wireForm(root, pin, onSubmit, { locked = false } = {}) {
     } catch (err) {
       setMsg(root, friendlyError(err));
     } finally {
-      busy(e.target, false, '📍 Find on map');
+      busy(e.target, false, findLabel);
     }
   };
 
@@ -107,7 +109,7 @@ export function wireForm(root, pin, onSubmit, { locked = false } = {}) {
 // ── #/school/:id/edit ─────────────────────────────────────────
 // roster: false hides the member-list setting (MatMap has no members).
 // brand: who to contact about locked fields.
-export async function editView(root, [id], ctx, { roster = true, brand = 'BJJ Flow' } = {}) {
+export async function editView(root, [id], ctx, { roster = true, brand = 'BJJ Flow', findLabel = FIND_LABEL } = {}) {
   ctx.title('Edit gym');
   const { data: s, error } = await loadSchool(id);
   if (!ctx.alive()) return;
@@ -116,7 +118,7 @@ export async function editView(root, [id], ctx, { roster = true, brand = 'BJJ Fl
   const locked = s.status === 'verified';
   const LOCKED = ['name', 'address', 'city', 'state', 'zip', 'lat', 'lng'];
   root.innerHTML = `${locked ? `<div class="banner">Name, address and map pin are locked on verified gyms. To change them, contact ${esc(brand)}.</div>` : ''}
-    ${schoolForm(s, { edit: true, roster })}`;
+    ${schoolForm(s, { edit: true, roster, findLabel })}`;
   if (locked) LOCKED.forEach((n) => { const el = root.querySelector(`#${n}`); if (el) el.disabled = true; });
   const pin = { lat: s.lat, lng: s.lng };
   wireForm(root, pin, async (row) => {
@@ -124,7 +126,7 @@ export async function editView(root, [id], ctx, { roster = true, brand = 'BJJ Fl
     const { error: e2 } = await supabase.from('schools').update(row).eq('id', id);
     if (e2) throw e2;
     ctx.go(`#/school/${id}`, { replace: true });
-  }, { locked });
+  }, { locked, findLabel });
 }
 
 // For the Account tab: gyms I own, coach at, belong to or asked to join.

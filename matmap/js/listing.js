@@ -1,30 +1,49 @@
 // How a class / open mat looks in MatMap, plus its "Add to Calendar" file.
 import { esc, KINDS, GI_NOGI, fmtFee, safeUrl, toast } from '../../js/ui.js';
 
-export const fmtClock = (d) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
+// "THU 17 DEC" (upper-cased by the CSS), with "Today" / "Tomorrow" in front.
 export function dayLabel(date) {
   const today = new Date();
   const tmr = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
   const same = (a, b) => a.toDateString() === b.toDateString();
-  const long = date.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
-  return same(date, today) ? `Today · ${long}` : same(date, tmr) ? `Tomorrow · ${long}` : long;
+  const short = shortDay(date);
+  return same(date, today) ? `Today · ${short}` : same(date, tmr) ? `Tomorrow · ${short}` : short;
 }
+const shortDay = (date) => `${date.toLocaleDateString([], { weekday: 'short' })} ${date.getDate()} ${date.toLocaleDateString([], { month: 'short' })}`;
+// Just "Today", "Tomorrow" or "Thu 17 Dec": for rows that aren't under a day header.
+export function dayShort(date) {
+  const today = new Date();
+  const d0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const diff = Math.round((new Date(date.getFullYear(), date.getMonth(), date.getDate()) - d0) / 86400e3);
+  return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : shortDay(date);
+}
+
+// Departure-board clock: "06:00" plus "PM" on 12-hour phones (24-hour phones show "18:00").
+export function clockParts(d) {
+  const parts = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' }).formatToParts(d);
+  // Older WebKit spells the AM/PM part "dayperiod".
+  const pick = (t) => parts.find((x) => x.type.toLowerCase() === t.toLowerCase())?.value || '';
+  return { hm: `${pick('hour')}:${pick('minute')}`, ap: pick('dayPeriod').toUpperCase() };
+}
+const clockHtml = (d) => { const c = clockParts(d); return `${esc(c.hm)}${c.ap ? `<small>${esc(c.ap)}</small>` : ''}`; };
 
 const typeLabel = (it) => (it.type === 'mat' ? GI_NOGI[it.gi_nogi] : KINDS[it.kind]) || '';
 
-export function itemHtml(it, { showGym = true } = {}) {
-  const time = `${fmtClock(it.start)}${it.end ? `–${fmtClock(it.end)}` : ''}`;
-  const sub = [showGym ? it.gym.name : '', typeLabel(it), it.type === 'mat' ? fmtFee(it.fee) : it.instructor]
-    .filter(Boolean).join(' · ');
-  return `<div class="item mm-item ${it.cancelled ? 'cancelled' : ''}">
-    <div class="item-main">
-      <b>${esc(time)}</b> ${esc(it.title)}
-      ${it.type === 'mat' ? `<span class="pill ${it.cancelled ? 'red' : 'green'}">${it.cancelled ? 'Cancelled' : 'Open mat'}</span>`
-        : '<span class="pill blue">Scheduled class</span>'}
-      <div class="small left">${esc(sub)}</div>
-    </div>
-    ${it.cancelled ? '' : `<a class="mini mm-cal" href="${icsHref(it)}" data-name="${esc(slug(`${it.title}-${it.gym.name}`))}" aria-label="Add ${esc(it.title)} to calendar">+ Calendar</a>`}
+const CAL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>';
+
+// One schedule row: [time | name + details | tag | add to calendar]. showDay: put the day in the details.
+export function itemHtml(it, { showGym = true, showDay = false } = {}) {
+  const sub = [showDay ? dayShort(it.start) : '', showGym ? it.gym.name : '', typeLabel(it),
+    it.type === 'mat' ? fmtFee(it.fee) : it.instructor].filter(Boolean).join(' · ');
+  const tag = it.type === 'mat'
+    ? (it.cancelled ? '<span class="mm-tag off">Cancelled</span>' : '<span class="mm-tag mat">Open mat</span>')
+    : '<span class="mm-tag">Class</span>';
+  return `<div class="mm-srow${it.cancelled ? ' cancelled' : ''}">
+    <div class="mm-time"><b>${clockHtml(it.start)}</b>${it.end ? `<span>→ ${clockHtml(it.end)}</span>` : ''}</div>
+    <div class="mm-what"><b>${esc(it.title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>
+    <div class="mm-tagcol">${tag}</div>
+    ${it.cancelled ? '<span class="mm-cal" aria-hidden="true"></span>' : `<a class="mm-cal" href="${icsHref(it)}" data-name="${esc(slug(`${it.title}-${it.gym.name}`))}" aria-label="Add ${esc(it.title)} to calendar" title="Add to calendar">${CAL_ICON}</a>`}
   </div>`;
 }
 
