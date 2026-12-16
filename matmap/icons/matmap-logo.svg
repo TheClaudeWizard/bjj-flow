@@ -1,11 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="26 10 68 104" role="img" aria-label="MatMap logo">
   <title>MatMap</title>
-  <!-- Belt Knot Pin: gold pin, black belt with red rank bar. Transparent background. -->
+  <!-- Belt Knot Pin: gold pin, solid black belt. Transparent background. -->
   <defs><clipPath id="mm-pin"><path d="M60 112 C60 112 26 76 26 46 A34 34 0 1 1 94 46 C94 76 60 112 60 112 Z"/></clipPath></defs>
   <path d="M60 112 C60 112 26 76 26 46 A34 34 0 1 1 94 46 C94 76 60 112 60 112 Z" fill="#c9a84c"/>
   <g clip-path="url(#mm-pin)">
     <path d="M18 39 Q60 33 102 39 L102 54 Q60 48 18 54 Z" fill="#14161c"/>
-    <path d="M78 37 L88 38 L88 52.5 L78 51.3 Z" fill="#c7372f"/>
   </g>
   <path d="M54 56 L45 85 L54 88 L60 61 Z" fill="#14161c" stroke="#c9a84c" stroke-width="2.6" stroke-linejoin="round"/>
   <path d="M66 56 L75 85 L66 88 L60 61 Z" fill="#14161c" stroke="#c9a84c" stroke-width="2.6" stroke-linejoin="round"/>
