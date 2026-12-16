@@ -3,11 +3,16 @@ import { esc, friendlyError } from '../../js/ui.js';
 import { loadAll, upcoming } from './data.js';
 import { itemHtml, dayLabel } from './listing.js';
 import { follows } from './store.js';
+import { managedGyms } from './owner-state.js';
 
 export async function showClasses(root) {
   const ids = follows();
   if (!ids.length) {
-    root.innerHTML = '<div class="mm-empty"><p>Follow a gym on the map to see its classes here.</p><button class="btn" data-tab-go="map">Open the map</button></div>';
+    const manages = (await managedGyms()).length > 0;
+    if (follows().length) return showClasses(root); // a gym was followed meanwhile
+    root.innerHTML = `<div class="mm-empty"><p>Follow a gym on the map to see its classes here.</p>
+      <div class="mm-empty-acts"><button class="btn" data-tab-go="map">Open the map</button>
+      ${manages ? '<a class="btn ghost" href="#/owner">Manage my gym</a>' : ''}</div></div>`;
     return;
   }
   root.innerHTML = skeleton();
