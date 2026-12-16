@@ -17,3 +17,7 @@ grant execute on function
   public.file_under_review(text),
   public.uploads_today_ok()
 to authenticated;
+
+-- Only called inside has_tier() and school_has_tier(), which run as their
+-- owner, so signed-in users don't need to run it directly.
+revoke execute on function public.sub_is_live(public.subscriptions) from authenticated;
