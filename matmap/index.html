@@ -4,19 +4,22 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Same outside hosts as the full app (keep in sync with ../js/config.js, ../js/geo.js). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://ughxjjhelwrsqcczdqke.supabase.co https://tiles.openfreemap.org; connect-src 'self' https://ughxjjhelwrsqcczdqke.supabase.co https://cdn.jsdelivr.net https://tiles.openfreemap.org https://nominatim.openstreetmap.org; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://ughxjjhelwrsqcczdqke.supabase.co https://tiles.openfreemap.org; connect-src 'self' https://ughxjjhelwrsqcczdqke.supabase.co https://cdn.jsdelivr.net https://tiles.openfreemap.org https://nominatim.openstreetmap.org; worker-src 'self' blob: https://cdn.jsdelivr.net; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>MatMap</title>
 <meta name="description" content="Find BJJ gyms, classes and open mats near you.">
-<meta name="theme-color" content="#0f1117">
+<meta name="theme-color" content="#F4F2EE">
+<meta name="color-scheme" content="light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MatMap">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+<link rel="preload" href="fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/ibm-plex-mono-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../css/app.css">
 <link rel="stylesheet" href="matmap.css">
 </head>
@@ -25,12 +28,16 @@
     <section id="page-map" class="page" hidden>
       <div id="map" class="map" aria-label="Map of gyms"></div>
       <div id="map-skel" class="mm-map-skel" aria-hidden="true"></div>
-      <header class="map-bar mm-bar">
-        <span class="mm-brand"><img class="mm-mark" src="icons/matmap-logo.svg" alt="" width="17" height="26">MatMap <span class="mm-beta">Beta</span></span>
-        <button class="chip" id="mats-filter">Open mats</button>
-        <button class="chip" id="list-toggle">List</button>
-        <button class="chip" id="near-me" aria-label="Near me">📍</button>
-      </header>
+      <header class="mm-head"><span class="mm-brand">MatMap <span class="mm-beta">Beta</span></span><span class="mm-head-gym"></span></header>
+      <div class="map-bar mm-bar">
+        <input id="gym-search" class="mm-search" type="search" placeholder="Search gyms…" aria-label="Search gyms by name or town"
+               autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <button class="mm-btn" id="mats-filter" aria-pressed="false">Open mats</button>
+        <button class="mm-btn mm-sq" id="list-toggle" aria-pressed="false" aria-label="List of gyms">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+        <button class="mm-btn mm-sq" id="near-me" aria-label="Near me">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+      </div>
       <div id="map-msg" class="map-msg" hidden></div>
       <div id="map-list" class="map-list mm-list" hidden></div>
       <footer class="mm-mapfoot">
@@ -42,7 +49,7 @@
     </section>
 
     <section id="page-feed" class="page mm-tabpage" hidden>
-      <header class="mm-head"><span class="mm-brand"><img class="mm-mark" src="icons/matmap-logo.svg" alt="" width="17" height="26">MatMap <span class="mm-beta">Beta</span></span><h1 class="mm-head-page">Class Feed</h1></header>
+      <header class="mm-head"><span class="mm-brand">MatMap <span class="mm-beta">Beta</span></span><span class="mm-head-gym"></span></header>
       <div id="feed-root" class="account"></div>
       <footer class="account app-foot mm-foot">
         <span class="mm-version"></span>
@@ -52,7 +59,7 @@
     </section>
 
     <section id="page-profile" class="page mm-tabpage" hidden>
-      <header class="mm-head"><span class="mm-brand"><img class="mm-mark" src="icons/matmap-logo.svg" alt="" width="17" height="26">MatMap <span class="mm-beta">Beta</span></span><h1 class="mm-head-page">Profile</h1></header>
+      <header class="mm-head"><span class="mm-brand">MatMap <span class="mm-beta">Beta</span></span><span class="mm-head-gym"></span></header>
       <div id="profile-root" class="account"></div>
       <footer class="account app-foot mm-foot">
         <span class="mm-version"></span>
@@ -87,9 +94,9 @@
   </div>
 
   <nav id="tabbar">
-    <button class="tab" data-tab="map"><span class="tab-ico">📍</span>Map</button>
-    <button class="tab" data-tab="feed"><span class="tab-ico">📣</span>Class Feed</button>
-    <button class="tab" data-tab="profile"><span class="tab-ico">👤</span>Profile</button>
+    <button class="tab" data-tab="map"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>Map</button>
+    <button class="tab" data-tab="feed"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Class Feed</button>
+    <button class="tab" data-tab="profile"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Profile</button>
   </nav>
 
   <script type="module" src="js/app.js"></script>

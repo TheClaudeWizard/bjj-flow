@@ -29,7 +29,7 @@ export async function gymHome(root, [id], ctx) {
   ctx.title(gym.name);
   if (gym.status !== 'verified') {
     root.innerHTML = gym.status === 'pending' ? `<div class="card mm-wait">
-        <div class="mm-wait-ico" aria-hidden="true">⏳</div>
+        <div class="mm-kicker">Under review</div>
         <div class="name">Waiting for approval</div>
         <p class="mm-p"><b>${esc(gym.name)}</b></p>
         <p class="mm-p">We check every gym before it goes on the map. This usually takes a day or two.
@@ -49,11 +49,12 @@ export async function gymHome(root, [id], ctx) {
   const canPublish = tier === true;
   const requests = (people || []).filter((p) => p.status === 'requested').length;
   root.innerHTML = `<div class="card">
-      <div class="name">${esc(gym.name)} <span class="verified" title="Verified">✔</span></div>
-      <div class="handle">${esc([gym.city, gym.state].filter(Boolean).join(', '))} · on the map</div>
+      <div class="mm-kicker">Verified · on the map</div>
+      <div class="name">${esc(gym.name)}</div>
+      <div class="handle">${esc([gym.city, gym.state].filter(Boolean).join(', '))}</div>
       ${canPublish ? '' : '<p class="mm-p">Classes and open mats switch on once MatMap activates your gym. We\'ll let you know.</p>'}
       <div class="menu mm-menu">
-        <a href="#/school/${id}/members">Members ${requests ? `<span class="pill gold">${requests} waiting</span>` : ''}</a>
+        <a href="#/school/${id}/members">Members ${requests ? `<span class="pill hot">${requests} waiting</span>` : ''}</a>
         <a href="#/school/${id}/post">Post an announcement</a>
         ${canPublish ? `<a href="#/school/${id}/schedule">Weekly classes</a><a href="#/school/${id}/openmats">Open mats</a>` : ''}
         <a href="#/school/${id}/edit">Edit gym info</a>
@@ -223,7 +224,7 @@ export async function listGymView(root, _params, ctx) {
   const owned = ownedGyms(s)[0];
   if (owned) { ctx.go(`#/school/${owned.school_id}`, { replace: true }); return; }
   root.innerHTML = `<p class="sub">We check every gym before it goes on the map. Until then only you can see it.</p>
-    ${schoolForm({}, { roster: false })}`;
+    ${schoolForm({}, { roster: false, findLabel: 'Find on map' })}`;
   const pin = { lat: null, lng: null };
   wireForm(root, pin, async (row) => {
     const { error } = await supabase.from('schools').insert(row);
@@ -231,5 +232,5 @@ export async function listGymView(root, _params, ctx) {
     const next = await refresh();
     const gym = ownedGyms(next)[0] || (next.gyms || []).find((r) => r.role === 'owner');
     ctx.go(gym ? `#/school/${gym.school_id}` : '#/profile', { replace: true });
-  });
+  }, { findLabel: 'Find on map' });
 }

@@ -61,27 +61,31 @@ export async function showFeed(root) {
 
   const owns = new Set(ownedGyms(s).map((r) => r.school_id));
   const days = upcoming(sched, { only: ids, days: 7 });
+  const count = days.reduce((n, d) => n + d.items.filter((it) => !it.cancelled).length, 0);
   const view = savedView();
   // Phones: [Schedule | Announcements] toggle. 768px and wider: both, side by side.
   root.innerHTML = `
+    <h1 class="mm-title">This week</h1>
+    <p class="mm-sub">${count ? `${count} session${count === 1 ? '' : 's'} at your gym${ids.length === 1 ? '' : 's'}` : 'Nothing on the schedule yet'}</p>
     <div class="mm-seg" role="tablist" aria-label="Class Feed view">
       ${VIEWS.map((v) => `<button role="tab" data-view="${v}" aria-selected="${v === view}">${v === 'schedule' ? 'Schedule' : 'Announcements'}</button>`).join('')}
     </div>
     <div class="mm-feed" data-view="${view}">
-      <section class="mm-col mm-col-schedule mm-pinned" aria-label="Classes this week">
-        <h2 class="mt0">📌 This week</h2>
+      <section class="mm-col mm-col-schedule" aria-label="Classes this week">
+        <div class="mm-col-head"><h2 class="mt0">Schedule</h2></div>
         ${days.length ? days.map((d) => `<div class="day"><div class="day-name">${esc(dayLabel(d.date))}</div>
           ${d.items.map((it) => itemHtml(it, { showGym: ids.length > 1 })).join('')}</div>`).join('')
           : '<p class="sub">No classes or open mats posted for the next 7 days.</p>'}
       </section>
       <section class="mm-col mm-col-announcements" aria-label="Announcements">
         <div class="mm-col-head"><h2 class="mt0">Announcements</h2>
-          ${owns.size ? '<button class="btn mm-newbtn" data-new>+ New</button>' : ''}</div>
+          ${owns.size ? '<button class="mm-btn mm-newbtn" data-new>+ New</button>' : ''}</div>
         ${posts.length ? posts.map((a) => card(a, owns.has(a.school_id), signed)).join('')
           : '<p class="sub mm-none">No announcements yet.</p>'}
       </section>
     </div>
-    ${owns.size ? '<button class="mm-fab" data-new aria-label="New announcement">+</button>' : ''}`;
+    ${owns.size ? `<button class="mm-fab" data-new aria-label="New announcement">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>` : ''}`;
 
   root.querySelectorAll('.mm-seg [data-view]').forEach((b) => { b.onclick = () => {
     const v = b.dataset.view;
@@ -106,23 +110,19 @@ export async function showFeed(root) {
   }; });
 }
 
+// No card: an orange bar, a mono "NOTICE · GYM · 2H" line, then the text.
 function card(a, mine, signed) {
   const name = a.school?.name || 'Your gym';
   const thumb = a.thumb_path ? signed.get(a.thumb_path) : (a.photo_path ? signed.get(a.photo_path) : '');
-  return `<article class="card mm-ann">
-    <header class="mm-ann-head">
-      <span class="mm-logo" aria-hidden="true">${esc(initials(name))}</span>
-      <div><b>${esc(name)}</b><div class="small left">${esc(timeAgo(a.created_at))}${a.updated_at && new Date(a.updated_at) - new Date(a.created_at) > 60e3 ? ' · edited' : ''}</div></div>
-      ${mine ? `<div class="mm-ann-acts"><a class="mini" href="#/school/${a.school_id}/post/${a.id}">Edit</a>
-        <button class="mini red" data-del="${a.id}">Delete</button></div>` : ''}
-    </header>
+  const edited = a.updated_at && new Date(a.updated_at) - new Date(a.created_at) > 60e3;
+  return `<article class="mm-ann">
+    <div class="mm-ann-label">Notice · ${esc(name)} · ${esc(timeAgo(a.created_at))}${edited ? ' · edited' : ''}</div>
     <p class="mm-ann-body">${esc(a.body)}</p>
     ${thumb ? `<img class="mm-ann-photo" src="${esc(thumb)}" alt="Photo from ${esc(name)}" loading="lazy" data-photo="${esc(a.photo_path || '')}">` : ''}
+    ${mine ? `<div class="mm-ann-acts"><a class="mm-btn mm-small" href="#/school/${a.school_id}/post/${a.id}">Edit</a>
+      <button class="mm-btn mm-small mm-danger" data-del="${a.id}">Delete</button></div>` : ''}
   </article>`;
 }
-
-// No gym logos are uploaded yet, so the "logo" is the gym's initials.
-const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '·';
 
 function fail(root, e, my) {
   if (my !== drawSeq) return;
@@ -131,5 +131,5 @@ function fail(root, e, my) {
   root.querySelector('#retry').onclick = () => showFeed(root);
 }
 
-const skeleton = () => `<div class="skel skel-line w40"></div><div class="skel skel-item"></div><div class="skel skel-item"></div>
+const skeleton = () => `<div class="skel mm-skel-title"></div><div class="skel skel-line w40"></div><div class="skel skel-item"></div><div class="skel skel-item"></div>
   <div class="skel skel-line w30"></div><div class="skel mm-skel-card"></div>`;
