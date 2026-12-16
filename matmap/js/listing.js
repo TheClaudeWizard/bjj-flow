@@ -1,5 +1,5 @@
 // How a class / open mat looks in MatMap, plus its "Add to Calendar" file.
-import { esc, KINDS, GI_NOGI, fmtFee, safeUrl } from '../../js/ui.js';
+import { esc, KINDS, GI_NOGI, fmtFee, safeUrl, toast } from '../../js/ui.js';
 
 export const fmtClock = (d) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
@@ -25,6 +25,25 @@ export function itemHtml(it, { showGym = true } = {}) {
     </div>
     ${it.cancelled ? '' : `<a class="mini mm-cal" href="${icsHref(it)}" data-name="${esc(slug(`${it.title}-${it.gym.name}`))}" aria-label="Add ${esc(it.title)} to calendar">+ Calendar</a>`}
   </div>`;
+}
+
+// A link that opens MatMap on this gym (for a gym's group chat).
+export const gymShareUrl = (id) => `${location.origin}${location.pathname}#/gym/${id}`;
+
+// Phone share sheet when there is one; otherwise copy the link.
+export async function shareGym(id, name) {
+  const url = gymShareUrl(id);
+  const text = `${name} on MatMap: see the class schedule and open mats. Tap Follow to keep them on your Classes tab.`;
+  if (navigator.share) {
+    try { await navigator.share({ title: `${name} on MatMap`, text, url }); return; }
+    catch (e) { if (e?.name === 'AbortError') return; } // closed the share sheet
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('Link copied. Paste it in your gym chat.');
+  } catch {
+    window.prompt('Copy this link:', url);
+  }
 }
 
 // Directions / call / website links for a gym.

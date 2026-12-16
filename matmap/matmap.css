@@ -40,7 +40,7 @@
 .mm-grab{width:40px;height:5px;border-radius:3px;background:var(--line2);margin:0 auto 8px;}
 .mm-close{position:absolute;top:6px;right:8px;width:44px;background:none;border:0;color:var(--muted);
   font-size:20px;cursor:pointer;font-family:inherit;}
-.mm-gym{font-size:21px;color:var(--text);margin:4px 44px 4px 0;text-transform:none;letter-spacing:0;}
+.mm-sheet .mm-gym{font-size:21px;color:var(--text);margin:4px 44px 4px 0;text-transform:none;letter-spacing:0;}
 .mm-addr{color:var(--muted);font-size:14px;line-height:1.4;}
 .mm-actions{display:flex;gap:8px;margin-top:14px;}
 .mm-act{flex:1;display:flex;align-items:center;justify-content:center;background:var(--panel);
@@ -51,6 +51,8 @@
 .mm-h{font-size:14px;color:var(--gold);margin:22px 0 6px;text-transform:uppercase;letter-spacing:.5px;}
 .mm-item .pill{margin-left:4px;}
 .mm-cal{white-space:nowrap;}
+.mm-act{font-family:inherit;cursor:pointer;}
+.mm-link{display:block;margin-top:6px;color:var(--text);word-break:break-all;user-select:all;-webkit-user-select:all;}
 
 /* Classes tab + owner screens */
 #page-classes{overflow-y:auto;-webkit-overflow-scrolling:touch;
@@ -90,7 +92,7 @@
 /* Add to Home Screen hint */
 /* top of the screen, under the map bar, so it never covers the footer links.
    Only over the map: on other screens it would cover content. */
-body:not([data-screen="map"]) .mm-a2hs{display:none !important;}
+body:not([data-screen="map"]) .mm-a2hs, body.mm-sheet-open .mm-a2hs{display:none !important;}
 .mm-a2hs{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 62px);z-index:30;
   display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--gold);
   border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.5);}

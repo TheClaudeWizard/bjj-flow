@@ -3,11 +3,11 @@
 import { loadMapLib, MAP_STYLE, HOME_CENTER, HOME_ZOOM } from '../../js/geo.js';
 import { esc, friendlyError } from '../../js/ui.js';
 import { loadAll, upcoming } from './data.js';
-import { itemHtml, dayLabel, gymLinks } from './listing.js';
+import { itemHtml, dayLabel, gymLinks, shareGym } from './listing.js';
 import { isFollowing, toggleFollow } from './store.js';
 
 const $ = (id) => document.getElementById(id);
-let map, maplibregl, markers = [], started = false, data = null;
+let map, maplibregl, markers = [], started = null, data = null;
 
 function msg(text) {
   const el = $('map-msg');
@@ -16,12 +16,22 @@ function msg(text) {
 }
 
 export function showMap() {
-  if (!started) start();
+  if (!started) started = start();
   else refresh();
+  return started;
+}
+
+// Opened from a shared gym link: show that gym's sheet once gyms are loaded.
+export async function openGym(id) {
+  await showMap();
+  if (!data) return; // load failed; the map shows the error
+  if (!data.byId.has(id)) { msg("That gym isn't on the map right now."); return; }
+  const g = data.byId.get(id);
+  if (map) map.jumpTo({ center: [g.lng, g.lat], zoom: 12 });
+  openSheet(id);
 }
 
 async function start() {
-  started = true;
   $('near-me').onclick = nearMe;
   $('list-toggle').onclick = toggleList;
   $('sheet-close').onclick = closeSheet;
@@ -111,6 +121,7 @@ function openSheet(id) {
       <a class="mm-act" href="${esc(maps)}" target="_blank" rel="noopener">Directions</a>
       ${tel ? `<a class="mm-act" href="tel:${esc(tel)}">Call</a>` : ''}
       ${web ? `<a class="mm-act" href="${esc(web)}" target="_blank" rel="noopener">Website</a>` : ''}
+      <button class="mm-act" id="share">Share</button>
     </div>
     <button class="btn ${following ? 'ghost' : ''}" id="follow">${following ? '✓ Following' : 'Follow'}</button>
     <p class="small left">${following ? 'Its classes show on the Classes tab.' : 'Follow to see its classes on the Classes tab. Saved on this phone, no account.'}</p>
@@ -119,6 +130,7 @@ function openSheet(id) {
     ${days.length ? days.map((d) => `<div class="day"><div class="day-name">${esc(dayLabel(d.date))}</div>
       ${d.items.map((it) => itemHtml(it, { showGym: false })).join('')}</div>`).join('')
       : '<p class="sub">No classes or open mats posted for the next 7 days.</p>'}`;
+  $('share').onclick = () => shareGym(id, g.name);
   $('follow').onclick = () => {
     toggleFollow(id);
     drawMarkers();
@@ -127,6 +139,7 @@ function openSheet(id) {
   };
   $('sheet').hidden = false;
   $('sheet-backdrop').hidden = false;
+  document.body.classList.add('mm-sheet-open');
   $('sheet').scrollTop = 0;
   $('sheet-close').focus({ preventScroll: true });
 }
@@ -134,6 +147,7 @@ function openSheet(id) {
 function closeSheet() {
   $('sheet').hidden = true;
   $('sheet-backdrop').hidden = true;
+  document.body.classList.remove('mm-sheet-open');
 }
 
 // Follows changed elsewhere (e.g. an owner's gym was followed for them): redraw.

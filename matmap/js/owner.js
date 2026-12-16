@@ -6,6 +6,7 @@ import { clearMe } from '../../js/state.js';
 import { schoolForm, wireForm, mySchools } from '../../js/gym-form.js';
 import { esc, setMsg, busy, friendlyError, ageFrom } from '../../js/ui.js';
 import { refreshOwner } from './owner-state.js';
+import { shareGym, gymShareUrl } from './listing.js';
 
 const OWNER_MIN_AGE = 18;
 let pendingEmail = '';
@@ -68,6 +69,7 @@ async function gymsHome(root, ctx, gyms, email) {
     <button class="btn ghost" id="out">Sign out</button>`;
   root.querySelector('#out').onclick = () => signOut(ctx);
   root.querySelectorAll('[data-recheck]').forEach((b) => { b.onclick = () => ctx.reload(); });
+  root.querySelectorAll('[data-share]').forEach((b) => { b.onclick = () => shareGym(b.dataset.share, b.dataset.name); });
 }
 
 function gymCard(s, canPublish) {
@@ -95,6 +97,8 @@ function gymCard(s, canPublish) {
       <a href="#/school/${s.id}/edit">Edit gym info</a>
       ${canPublish ? `<a href="#/school/${s.id}/schedule">Weekly classes</a><a href="#/school/${s.id}/openmats">Open mats</a>` : ''}
     </div>
+    <button class="btn" data-share="${s.id}" data-name="${esc(s.name)}">Share link with students</button>
+    <p class="small left">Post it in your gym's group chat. It opens your gym in MatMap, no account needed. <span class="mm-link">${esc(gymShareUrl(s.id))}</span></p>
   </div>`;
 }
 

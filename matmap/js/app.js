@@ -1,7 +1,7 @@
 // MatMap shell: Map + Classes tabs for visitors, a small owner area, and
 // its own service worker. Separate from the full BJJ Flow app at the root.
 import { MATMAP_VERSION, FEEDBACK_EMAIL } from './config.js';
-import { showMap, sheetOpen, closeSheet, redrawFollows } from './map.js';
+import { showMap, openGym, sheetOpen, closeSheet, redrawFollows } from './map.js';
 import { showClasses } from './classes.js';
 import { ownerView } from './owner.js';
 import { get, set } from './store.js';
@@ -43,6 +43,17 @@ const ROUTES = [
 let seq = 0;
 function route() {
   const hash = location.hash;
+  // Shared gym link: open the map on that gym, then drop the link from the address.
+  const gymLink = hash.match(/^#\/gym\/([0-9a-f-]{36})$/);
+  if (gymLink) {
+    history.replaceState(null, '', location.pathname + location.search);
+    seq++;
+    viewPage.hidden = true;
+    currentTab = 'map';
+    showTab('map');
+    openGym(gymLink[1]);
+    return;
+  }
   const match = ROUTES.map(([re, view]) => [hash.match(re), view]).find(([m]) => m);
   if (!match) {
     viewPage.hidden = true;
