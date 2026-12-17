@@ -4,7 +4,7 @@
 import { supabase } from '../../js/supabase.js';
 import { esc, friendlyError, timeAgo, viewPhoto, sheet } from '../../js/ui.js';
 import { loadGyms, upcoming } from './data.js';
-import { itemHtml, dayLabel } from './listing.js';
+import { itemHtml, dayLabel, gymColors } from './listing.js';
 import { session, activeGyms, ownedGyms, isReady } from './session.js';
 import { deleteAnnouncement } from './owner.js';
 import { get, set } from './store.js';
@@ -63,19 +63,36 @@ export async function showFeed(root) {
   const days = upcoming(sched, { only: ids, days: 7 });
   const count = days.reduce((n, d) => n + d.items.filter((it) => !it.cancelled).length, 0);
   const view = savedView();
+  // 2+ gyms: each gets a color (left bar on its rows) and a filter row above the schedule.
+  const multi = ids.length > 1;
+  let colors = new Map();
+  if (multi) {
+    const c = gymColors(ids, get('gym-colors', {}));
+    colors = c.classes;
+    set('gym-colors', c.saved);
+  }
+  const savedGym = get('feed-gym', 'all');
+  const pick = multi && ids.includes(savedGym) ? savedGym : 'all';
+  const filterRow = multi && days.length ? `<div class="mm-gymfilter" role="group" aria-label="Show classes from">
+      <button type="button" data-gym="all" aria-pressed="${pick === 'all'}">All</button>
+      ${[...gyms].sort((a, b) => a.school.name.localeCompare(b.school.name)).map((r) => `<button type="button" data-gym="${esc(r.school_id)}" aria-pressed="${pick === r.school_id}" title="${esc(r.school.name)}">
+        <span class="mm-swatch ${colors.get(r.school_id)}" aria-hidden="true"></span><span class="mm-gymname">${esc(r.school.name)}</span></button>`).join('')}
+    </div>` : '';
   // Phones: [Schedule | Announcements] toggle. 768px and wider: both, side by side.
   root.innerHTML = `
     <h1 class="mm-title">This week</h1>
-    <p class="mm-sub">${count ? `${count} session${count === 1 ? '' : 's'} at your gym${ids.length === 1 ? '' : 's'}` : 'Nothing on the schedule yet'}</p>
+    <p class="mm-sub">${sessions(count, ids.length === 1 ? 'at your gym' : 'at your gyms')}</p>
     <div class="mm-seg" role="tablist" aria-label="Class Feed view">
       ${VIEWS.map((v) => `<button role="tab" data-view="${v}" aria-selected="${v === view}">${v === 'schedule' ? 'Schedule' : 'Announcements'}</button>`).join('')}
     </div>
     <div class="mm-feed" data-view="${view}">
       <section class="mm-col mm-col-schedule" aria-label="Classes this week">
         <div class="mm-col-head"><h2 class="mt0">Schedule</h2></div>
+        ${filterRow}
         ${days.length ? days.map((d) => `<div class="day"><div class="day-name">${esc(dayLabel(d.date))}</div>
-          ${d.items.map((it) => itemHtml(it, { showGym: ids.length > 1 })).join('')}</div>`).join('')
+          ${d.items.map((it) => itemHtml(it, { showGym: multi, gymClass: colors.get(it.gym.id) || '' })).join('')}</div>`).join('')
           : '<p class="sub">No classes or open mats posted for the next 7 days.</p>'}
+        ${multi && days.length ? '<p class="sub mm-gymnone" hidden>Nothing from this gym in the next 7 days.</p>' : ''}
       </section>
       <section class="mm-col mm-col-announcements" aria-label="Announcements">
         <div class="mm-col-head"><h2 class="mt0">Announcements</h2>
@@ -93,6 +110,29 @@ export async function showFeed(root) {
     root.querySelector('.mm-feed').dataset.view = v;
     root.querySelectorAll('.mm-seg [data-view]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
   }; });
+  if (multi && days.length) {
+    const buttons = root.querySelectorAll('.mm-gymfilter [data-gym]');
+    const apply = (id) => {
+      buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.gym === id)));
+      const col = root.querySelector('.mm-col-schedule');
+      col.querySelectorAll('.mm-srow[data-gym]').forEach((row) => { row.hidden = id !== 'all' && row.dataset.gym !== id; });
+      let any = false;
+      col.querySelectorAll('.day').forEach((d) => {
+        const vis = [...d.querySelectorAll('.mm-srow:not([hidden])')];
+        d.querySelectorAll('.mm-srow').forEach((r) => r.classList.toggle('mm-lastvis', r === vis[vis.length - 1]));
+        d.hidden = !vis.length;
+        any = any || vis.length > 0;
+      });
+      const none = col.querySelector('.mm-gymnone');
+      if (none) none.hidden = any;
+      // The count under the title follows the filter.
+      const n = col.querySelectorAll('.mm-srow:not([hidden]):not(.cancelled)').length;
+      const name = buttons.length && id !== 'all' ? gyms.find((r) => r.school_id === id)?.school.name : '';
+      root.querySelector('.mm-sub').textContent = sessions(n, name ? `at ${name}` : 'at your gyms');
+    };
+    buttons.forEach((b) => { b.onclick = () => { set('feed-gym', b.dataset.gym); apply(b.dataset.gym); }; });
+    apply(pick);
+  }
   root.querySelectorAll('[data-new]').forEach((b) => { b.onclick = async () => {
     // One gym: straight to the composer. More than one: ask which.
     const list = [...owns];
@@ -109,6 +149,8 @@ export async function showFeed(root) {
     if (a && await deleteAnnouncement(a)) showFeed(root);
   }; });
 }
+
+const sessions = (n, where) => (n ? `${n} session${n === 1 ? '' : 's'} ${where}` : 'Nothing on the schedule yet');
 
 // No card: an orange bar, a mono "NOTICE · GYM · 2H" line, then the text.
 function card(a, mine, signed) {
