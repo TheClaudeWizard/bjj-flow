@@ -171,6 +171,10 @@ document.querySelectorAll('.mm-feedback').forEach((a) => {
 
 route();
 
+// First tab is drawn: take down the loading screen (see js/boot.js).
+document.documentElement.dataset.mmReady = '1';
+document.getElementById('mm-boot')?.remove();
+
 if ('serviceWorker' in navigator) {
   // Its own worker, scoped to /matmap/ only. The full app's worker skips /matmap/.
   navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' })
