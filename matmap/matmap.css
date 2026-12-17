@@ -176,9 +176,11 @@ a.btn.ghost{color:var(--ink);}
 .mm-srow.cancelled .mm-what b{text-decoration:line-through;}
 /* Gym colors (2+ gyms): a thin left bar on schedule rows + a swatch in the filter.
    Muted, never orange; each is 4.9:1+ on --bg. Text stays ink/muted. */
-.mm-g0{--gym:#3E5C76;} .mm-g1{--gym:#55704A;} .mm-g2{--gym:#7A4E6E;}
-.mm-g3{--gym:#2F6E6A;} .mm-g4{--gym:#6E5A3C;} .mm-g5{--gym:#55558A;}
+/* slate blue, olive, violet, teal, umber, maroon */
+.mm-g0{--gym:#3E5C76;} .mm-g1{--gym:#5E6326;} .mm-g2{--gym:#5C4B8A;}
+.mm-g3{--gym:#2F6E6A;} .mm-g4{--gym:#6E5A3C;} .mm-g5{--gym:#8A3B4F;}
 .mm-srow.mm-gymbar{border-left:4px solid var(--gym);padding-left:10px;}
+.mm-srow.mm-lastvis{border-bottom:0;}
 .mm-gymfilter{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;
   margin:10px 0 2px;padding-bottom:2px;}
 .mm-gymfilter::-webkit-scrollbar{display:none;}

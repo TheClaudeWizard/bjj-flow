@@ -36,19 +36,26 @@ const CAL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5
 // (orange means open mat / now). Each is 4.9:1 or more on the cream background.
 // The class names match .mm-g0 … .mm-g5 in matmap.css.
 export const GYM_COLORS = 6;
-// A gym keeps its color: it starts from its id, and only moves to the next free
-// color if another of your gyms already has that one (checked in id order).
-export function gymColors(ids) {
-  const out = new Map();
+// saved: { gymId: colorIndex } from last time (stored by the caller). Gyms you
+// already had keep their color; a new gym starts from its id and takes the next
+// free color if that one is in use. Returns { classes: Map(id → 'mm-gN'), saved }
+// (only your current gyms, so a gym you leave frees its color). 7+ gyms repeat colors.
+export function gymColors(ids, saved = {}) {
+  const keep = {};
   const used = new Set();
   const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-  [...ids].sort().forEach((id) => {
+  const sorted = [...ids].sort();
+  sorted.forEach((id) => {
+    const c = saved?.[id];
+    if (Number.isInteger(c) && c >= 0 && c < GYM_COLORS && !used.has(c)) { keep[id] = c; used.add(c); }
+  });
+  sorted.filter((id) => !(id in keep)).forEach((id) => {
     let c = hash(id) % GYM_COLORS;
     for (let i = 0; i < GYM_COLORS && used.has(c); i++) c = (c + 1) % GYM_COLORS;
+    keep[id] = c;
     used.add(c);
-    out.set(id, `mm-g${c}`);
   });
-  return out;
+  return { classes: new Map(sorted.map((id) => [id, `mm-g${keep[id]}`])), saved: keep };
 }
 
 // One schedule row: [time | name + details | tag | add to calendar]. showDay: put the day in the details.
@@ -73,7 +80,7 @@ export const gymShareUrl = (id) => `${location.origin}${location.pathname}#/gym/
 // Phone share sheet when there is one; otherwise copy the link.
 export async function shareGym(id, name) {
   const url = gymShareUrl(id);
-  const text = `${name} on MatMap: class schedule and open mats. Tap Request to join to see the gym's announcements.`;
+  const text = `${name} on MatMap: class schedule and open mats. Tap Request to join; once the gym approves you, you'll see its announcements.`;
   if (navigator.share) {
     try { await navigator.share({ title: `${name} on MatMap`, text, url }); return; }
     catch (e) { if (e?.name === 'AbortError') return; } // closed the share sheet
