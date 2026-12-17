@@ -161,15 +161,14 @@ async function renderMfaEnroll() {
 
 function renderBlocked() {
   root.innerHTML = `<h1>BJJ Flow</h1>
-    <p class="sub">Sorry, you're not able to create an account right now.</p>
-    <p class="sub">You can still use the Notebook tab on this device.</p>`;
+    <p class="sub">Sorry, you're not able to create an account right now.</p>`;
 }
 
 function renderEmail() {
   const banned = localStorage.getItem(BANNED_KEY);
   root.innerHTML = `${banned !== null ? `<div class="banner err"><b>Your account has been suspended.</b>${banned ? ` Reason: ${esc(banned)}` : ''}</div>` : ''}
     <h1>Sign in</h1>
-    <p class="sub">Enter your email. We'll send you a code. New here? Same thing, it creates your account.</p>
+    <p class="sub">Private area. Enter your email and we'll send you a code.</p>
     <form id="f">
       <label for="email">Email</label>
       <input id="email" type="email" autocomplete="email" inputmode="email"
@@ -185,10 +184,10 @@ function renderEmail() {
     const email = $('#email').value.trim().toLowerCase();
     busy(btn, true, 'Sending…');
     const { error } = await supabase.auth.signInWithOtp({
-      email, options: { shouldCreateUser: true },
+      email, options: { shouldCreateUser: false },
     });
     busy(btn, false, 'Send code');
-    if (error) return setMsg(friendly(error));
+    if (error) return setMsg("Couldn't send a code to that email.");
     pendingEmail = email;
     renderCode();
   };

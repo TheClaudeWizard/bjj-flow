@@ -7,11 +7,12 @@
 // when online. Bump CACHE only when the SHELL list changes. The new worker
 // then deletes the old cache on activate.
 
-const CACHE = 'bjjflow-v7';
+const CACHE = 'bjjflow-v8';
 const PREFIX = 'bjjflow-';  // only ever delete our own caches (MatMap has its own)
 const SHELL = [
   './',
   'index.html',
+  'console.html',
   'css/app.css',
   'js/app.js',
   'js/auth.js',
@@ -77,6 +78,6 @@ self.addEventListener('fetch', (e) => {
         return res;
       })
       .catch(() => caches.match(req, { ignoreSearch: true })
-        .then((hit) => hit || (req.mode === 'navigate' ? caches.match('index.html') : Response.error()))),
+        .then((hit) => hit || (req.mode === 'navigate' ? caches.match('console.html') : Response.error()))),
   );
 });

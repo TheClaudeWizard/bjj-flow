@@ -9,9 +9,10 @@ import { reportsView, adsView, logView } from './moderation.js';
 import { showFeed } from './feed.js';
 import { composeView } from './compose.js';
 import { profileView, postView, searchView, requestsView, blockedView } from './social.js';
+import { supabase } from './supabase.js';
 
 // Bump on every deploy so you can see which version the phone is running.
-const APP_VERSION = '0.5.3';
+const APP_VERSION = '0.6.0';
 
 const TAB_KEY = 'bjjflow.tab';
 const TABS = ['feed', 'map', 'notebook', 'account'];
@@ -117,10 +118,64 @@ document.querySelectorAll('.tab').forEach((t) => {
   };
 });
 
-window.addEventListener('hashchange', route);
+// ── Private console gate ─────────────────────────────────────
+// The full app is admin-only. Until an admin is signed in (with 2-step
+// sign-in done, if they've set it up), only the Account page (sign-in) shows:
+// no tab bar, no routes, nothing loaded. Anyone else is signed out and told
+// where MatMap is.
+const PRIVATE_KEY = 'bjjflow.private';
+const note = document.getElementById('private-note');
+let unlocked = false;
+
+function lock() {
+  document.body.classList.add('locked');
+  document.querySelectorAll('.page').forEach((p) => { p.hidden = p.id !== 'page-account'; });
+  note.hidden = !sessionStorage.getItem(PRIVATE_KEY);
+}
+
+async function gate() {
+  let allowed = false;
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session) {
+      const { data: profile, error } = await supabase.from('profiles')
+        .select('role').eq('id', session.user.id).maybeSingle();
+      if (!error && profile && profile.role !== 'admin') {
+        sessionStorage.setItem(PRIVATE_KEY, '1');
+        lock();
+        await supabase.auth.signOut({ scope: 'local' }); // this device only
+        return;
+      }
+      if (profile?.role === 'admin') {
+        const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        allowed = !(aal?.nextLevel === 'aal2' && aal.currentLevel !== 'aal2');
+      }
+    }
+  } catch (e) {
+    console.warn('gate', e);
+  }
+  if (!allowed) {
+    // Signed out after being in: reload so nothing from the session stays on screen.
+    if (unlocked) { location.replace(location.pathname); return; }
+    lock();
+    return;
+  }
+  sessionStorage.removeItem(PRIVATE_KEY);
+  note.hidden = true;
+  if (unlocked) return;
+  unlocked = true;
+  document.body.classList.remove('locked');
+  route();
+}
+
+window.addEventListener('hashchange', () => { if (unlocked) route(); });
 currentTab = localStorage.getItem(TAB_KEY) || 'feed';
+lock();
 initAccount(document.getElementById('account-root'));
-route();
+supabase.auth.onAuthStateChange((event) => {
+  // Don't await Supabase calls inside this callback (can deadlock); defer.
+  if (['INITIAL_SESSION', 'SIGNED_IN', 'SIGNED_OUT', 'MFA_CHALLENGE_VERIFIED'].includes(event)) setTimeout(gate, 0);
+});
 
 document.getElementById('app-version').textContent = `Version ${APP_VERSION}`;
 
