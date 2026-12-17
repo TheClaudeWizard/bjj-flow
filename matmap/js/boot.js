@@ -14,6 +14,7 @@
     var btn = document.getElementById('mm-boot-retry');
     btn.hidden = false;
     btn.onclick = function () { location.reload(); };
+    btn.focus();
   }
 
   setTimeout(fail, WAIT_MS);

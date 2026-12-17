@@ -25,9 +25,9 @@
 </head>
 <body class="matmap">
   <!-- Shown until js/app.js has drawn the first tab; js/boot.js switches it to an error after 8 s. -->
-  <div id="mm-boot" class="mm-boot" role="status" aria-live="polite">
+  <div id="mm-boot" class="mm-boot">
     <span class="mm-brand">MatMap <span class="mm-beta">Beta</span></span>
-    <p class="mm-boot-msg">Loading MatMap…</p>
+    <p class="mm-boot-msg" role="status" aria-live="polite">Loading MatMap…</p>
     <button class="btn ghost" id="mm-boot-retry" type="button" hidden>Try again</button>
   </div>
   <main id="pages">
