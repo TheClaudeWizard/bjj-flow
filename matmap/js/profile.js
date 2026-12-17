@@ -1,4 +1,4 @@
-// Profile tab: email-code sign-in → birthdate (16+) → @username (set once) +
+// Profile tab: email-code sign-in → birthdate (16+) + agree to Terms → @username (set once) +
 // display name → profile (display name, belt, my gyms). Students and owners.
 import { supabase } from '../../js/supabase.js';
 import { esc, setMsg, busy, friendlyError, ageFrom, options, cap, BELTS, toast } from '../../js/ui.js';
@@ -108,13 +108,20 @@ function birthdateStep() {
     <form id="f">
       <label for="dob">Date of birth</label>
       <input id="dob" type="date" required max="${localToday()}">
-      <button class="btn" type="submit">Continue</button>
+      <label class="mm-agree"><input id="agree" type="checkbox" required>
+        <span>I agree to the <a href="terms.html" target="_blank" rel="noopener">Terms</a> and
+        <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a></span></label>
+      <button class="btn" type="submit" disabled>Continue</button>
       <div class="msg"></div>
     </form>
     <button class="link" id="out">Sign out</button>`;
   root.querySelector('#out').onclick = signOut;
+  // New accounts only: everyone who already has a birthdate skips this step.
+  const agree = root.querySelector('#agree');
+  agree.onchange = () => { root.querySelector('.btn').disabled = !agree.checked; };
   root.querySelector('#f').onsubmit = async (e) => {
     e.preventDefault();
+    if (!agree.checked) return setMsg(root, 'Tick the box to agree to the Terms and Privacy Policy.');
     const dob = root.querySelector('#dob').value;
     if (!dob) return setMsg(root, 'Pick a date.');
     if (ageFrom(dob) < MIN_AGE) {

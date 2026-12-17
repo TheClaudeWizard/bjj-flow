@@ -89,6 +89,12 @@ html,body{background:var(--bg);color:var(--ink);font-family:var(--sans);}
   background-position:calc(100% - 17px) 52%,calc(100% - 12px) 52%;background-size:5px 5px;background-repeat:no-repeat;padding-right:30px;}
 .account a{color:var(--ink);}
 .check input{accent-color:var(--ink);}
+/* Sign-up agreement: checkbox + sentence with links (not the uppercase label style) */
+.account label.mm-agree{display:flex;align-items:flex-start;gap:12px;margin:20px 0 4px;min-height:44px;
+  font-family:var(--sans);font-weight:400;font-size:15px;line-height:1.4;text-transform:none;letter-spacing:0;}
+.account label.mm-agree input{flex:none;width:22px;height:22px;margin:0;padding:0;-webkit-appearance:checkbox;appearance:auto;
+  accent-color:var(--ink);box-shadow:none;}
+.account label.mm-agree a{text-decoration:underline;text-underline-offset:2px;}
 
 /* Buttons: rectangular, mono. Primary = ink. Secondary = ink outline. */
 .btn{background:var(--ink);color:var(--bg);border:1px solid var(--ink);border-radius:0;font-size:13px;padding:14px;
@@ -350,6 +356,17 @@ body:not([data-screen="map"]) .mm-a2hs,body.mm-sheet-open .mm-a2hs{display:none 
 body.mm-doc{display:block;height:auto;overflow:auto;
   padding:calc(env(safe-area-inset-top) + 20px) calc(env(safe-area-inset-right) + 20px)
     calc(env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + 20px);}
-body.mm-doc a{color:var(--ink);display:inline-flex;align-items:center;min-height:44px;font-family:var(--mono);
+body.mm-doc .mm-doc-back{color:var(--ink);display:inline-flex;align-items:center;min-height:44px;font-family:var(--mono);
   font-weight:600;font-size:12px;letter-spacing:.12em;text-transform:uppercase;}
+/* Terms + Privacy: readable body text, square bullets hung inside the column */
+.mm-doc .account{max-width:640px;}
+.mm-doc .account h2{margin-top:32px;}
+.mm-doc .account p:not(.sub),.mm-doc .account li{font-size:15px;line-height:1.55;color:var(--ink);}
+.mm-doc .account h2 + p,.mm-doc .account h2 + ul{margin-top:12px;}
+.mm-doc .account p + p,.mm-doc .account p + ul,.mm-doc .account ul + p{margin-top:10px;}
+.mm-doc .account ul{list-style:square;padding-left:22px;}
+.mm-doc .account li{padding-left:4px;}
+.mm-doc .account li + li{margin-top:8px;}
+.mm-doc .account li::marker{color:var(--ink);}
+.mm-doc .account a:not(.mm-doc-back){color:var(--ink);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;}
 
