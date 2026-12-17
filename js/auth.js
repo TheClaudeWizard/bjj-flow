@@ -78,6 +78,8 @@ async function render() {
     return;
   }
   localStorage.removeItem(BANNED_KEY);
+  // The console is admin-only: app.js signs anyone else out, so show nothing of theirs.
+  if (profile.role !== 'admin') { root.innerHTML = '<p class="sub">Checking…</p>'; return; }
   // Admins with 2-step sign-in on must enter their code (admin powers need it).
   if (profile.role === 'admin') {
     const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -187,7 +189,7 @@ function renderEmail() {
       email, options: { shouldCreateUser: false },
     });
     busy(btn, false, 'Send code');
-    if (error) return setMsg("Couldn't send a code to that email.");
+    if (error) return setMsg(/rate limit|too many|security purposes/i.test(error.message || '') ? friendly(error) : "Couldn't send a code to that email.");
     pendingEmail = email;
     renderCode();
   };

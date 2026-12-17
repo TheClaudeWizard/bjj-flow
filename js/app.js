@@ -130,38 +130,47 @@ let unlocked = false;
 function lock() {
   document.body.classList.add('locked');
   document.querySelectorAll('.page').forEach((p) => { p.hidden = p.id !== 'page-account'; });
-  note.hidden = !sessionStorage.getItem(PRIVATE_KEY);
+  if (note) note.hidden = !sessionStorage.getItem(PRIVATE_KEY);
+}
+
+// 'admin' | 'mfa' (admin, code still needed) | 'other' (not an admin) |
+// 'none' (signed out) | 'unknown' (couldn't check, e.g. offline)
+async function access() {
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return 'none';
+    const { data: profile, error } = await supabase.from('profiles')
+      .select('role').eq('id', session.user.id).maybeSingle();
+    if (error || !profile) return 'unknown';
+    if (profile.role !== 'admin') return 'other';
+    const { data: aal, error: e2 } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (e2) return 'unknown';
+    return aal?.nextLevel === 'aal2' && aal.currentLevel !== 'aal2' ? 'mfa' : 'admin';
+  } catch (e) {
+    console.warn('gate', e);
+    return 'unknown';
+  }
 }
 
 async function gate() {
-  let allowed = false;
-  try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session) {
-      const { data: profile, error } = await supabase.from('profiles')
-        .select('role').eq('id', session.user.id).maybeSingle();
-      if (!error && profile && profile.role !== 'admin') {
-        sessionStorage.setItem(PRIVATE_KEY, '1');
-        lock();
-        await supabase.auth.signOut({ scope: 'local' }); // this device only
-        return;
-      }
-      if (profile?.role === 'admin') {
-        const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-        allowed = !(aal?.nextLevel === 'aal2' && aal.currentLevel !== 'aal2');
-      }
-    }
-  } catch (e) {
-    console.warn('gate', e);
+  const a = await access();
+  if (a === 'other') {
+    sessionStorage.setItem(PRIVATE_KEY, '1');
+    if (unlocked) { location.replace(location.pathname); return; }
+    lock();
+    await supabase.auth.signOut({ scope: 'local' }); // this device only
+    return;
   }
-  if (!allowed) {
+  if (a !== 'admin') {
+    // Already in and the check just couldn't run (e.g. waking up offline): stay in.
+    if (unlocked && a === 'unknown') return;
     // Signed out after being in: reload so nothing from the session stays on screen.
     if (unlocked) { location.replace(location.pathname); return; }
     lock();
     return;
   }
   sessionStorage.removeItem(PRIVATE_KEY);
-  note.hidden = true;
+  if (note) note.hidden = true;
   if (unlocked) return;
   unlocked = true;
   document.body.classList.remove('locked');
