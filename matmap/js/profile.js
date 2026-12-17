@@ -118,8 +118,7 @@ function birthdateStep() {
   root.querySelector('#out').onclick = signOut;
   // New accounts only: everyone who already has a birthdate skips this step.
   const agree = root.querySelector('#agree');
-  const go = root.querySelector('.btn');
-  agree.onchange = () => { go.disabled = !agree.checked; };
+  agree.onchange = () => { root.querySelector('.btn').disabled = !agree.checked; };
   root.querySelector('#f').onsubmit = async (e) => {
     e.preventDefault();
     if (!agree.checked) return setMsg(root, 'Tick the box to agree to the Terms and Privacy Policy.');
