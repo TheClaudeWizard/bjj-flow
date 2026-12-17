@@ -32,14 +32,34 @@ const typeLabel = (it) => (it.type === 'mat' ? GI_NOGI[it.gi_nogi] : KINDS[it.ki
 
 const CAL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>';
 
+// Gym colors for the Class Feed when you're in 2+ gyms: muted, never orange
+// (orange means open mat / now). Each is 4.9:1 or more on the cream background.
+// The class names match .mm-g0 … .mm-g5 in matmap.css.
+export const GYM_COLORS = 6;
+// A gym keeps its color: it starts from its id, and only moves to the next free
+// color if another of your gyms already has that one (checked in id order).
+export function gymColors(ids) {
+  const out = new Map();
+  const used = new Set();
+  const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  [...ids].sort().forEach((id) => {
+    let c = hash(id) % GYM_COLORS;
+    for (let i = 0; i < GYM_COLORS && used.has(c); i++) c = (c + 1) % GYM_COLORS;
+    used.add(c);
+    out.set(id, `mm-g${c}`);
+  });
+  return out;
+}
+
 // One schedule row: [time | name + details | tag | add to calendar]. showDay: put the day in the details.
-export function itemHtml(it, { showGym = true, showDay = false } = {}) {
+// gymClass: a color class from gymColors() (left bar), only when you're in 2+ gyms.
+export function itemHtml(it, { showGym = true, showDay = false, gymClass = '' } = {}) {
   const sub = [showDay ? dayShort(it.start) : '', showGym ? it.gym.name : '', typeLabel(it),
     it.type === 'mat' ? fmtFee(it.fee) : it.instructor].filter(Boolean).join(' · ');
   const tag = it.type === 'mat'
     ? (it.cancelled ? '<span class="mm-tag off">Cancelled</span>' : '<span class="mm-tag mat">Open mat</span>')
     : '<span class="mm-tag">Class</span>';
-  return `<div class="mm-srow${it.cancelled ? ' cancelled' : ''}">
+  return `<div class="mm-srow${it.cancelled ? ' cancelled' : ''}${gymClass ? ` mm-gymbar ${gymClass}" data-gym="${esc(it.gym.id)}` : ''}">
     <div class="mm-time"><b>${clockHtml(it.start)}</b>${it.end ? `<span>→ ${clockHtml(it.end)}</span>` : ''}</div>
     <div class="mm-what"><b>${esc(it.title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>
     <div class="mm-tagcol">${tag}</div>
@@ -53,7 +73,7 @@ export const gymShareUrl = (id) => `${location.origin}${location.pathname}#/gym/
 // Phone share sheet when there is one; otherwise copy the link.
 export async function shareGym(id, name) {
   const url = gymShareUrl(id);
-  const text = `${name} on MatMap: see the class schedule and open mats. Tap Follow to keep them on your Classes tab.`;
+  const text = `${name} on MatMap: class schedule and open mats. Tap Request to join to see the gym's announcements.`;
   if (navigator.share) {
     try { await navigator.share({ title: `${name} on MatMap`, text, url }); return; }
     catch (e) { if (e?.name === 'AbortError') return; } // closed the share sheet
