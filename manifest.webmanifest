@@ -2,7 +2,7 @@
   "name": "BJJ Flow",
   "short_name": "BJJ Flow",
   "description": "Your BJJ notebook, gyms and open mats.",
-  "start_url": "./",
+  "start_url": "console.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

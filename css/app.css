@@ -1,4 +1,7 @@
 [hidden]{display:none !important;}
+/* Console locked (signed out / not admin yet): only the Account page, no tab bar. */
+body.locked #tabbar{display:none;}
+body.locked #private-note{margin-bottom:12px;}
 *{box-sizing:border-box;margin:0;padding:0;}
 :root{
   --bg:#0f1117; --panel:#1a1d26; --field:#242736; --line:#2a2d3a; --line2:#3a3d4e;

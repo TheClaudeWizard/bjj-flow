@@ -2,77 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Only load code/data from these places (keep in sync with js/config.js, geo.js, video.js). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://ughxjjhelwrsqcczdqke.supabase.co https://tiles.openfreemap.org; media-src 'self' blob: https://ughxjjhelwrsqcczdqke.supabase.co; connect-src 'self' https://ughxjjhelwrsqcczdqke.supabase.co https://cdn.jsdelivr.net https://tiles.openfreemap.org https://nominatim.openstreetmap.org; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
-<title>BJJ Flow</title>
-<meta name="theme-color" content="#0f1117">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="BJJ Flow">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Static redirect to MatMap: no scripts, no styles. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="refresh" content="0; url=matmap/">
+<link rel="canonical" href="https://matmapbjj.app/matmap/">
+<meta name="theme-color" content="#F4F2EE">
+<title>MatMap</title>
 </head>
 <body>
-  <main id="pages">
-    <section id="page-feed" class="page" hidden>
-      <div id="feed-gate" class="account" hidden></div>
-      <div id="feed-main">
-        <header class="feedbar">
-          <div class="seg"><button data-mode="following">Following</button><button data-mode="discover">Discover</button></div>
-          <a class="iconbtn" href="#/search" aria-label="Find people">🔍</a>
-          <button class="iconbtn" id="feed-refresh" aria-label="Refresh">↻</button>
-        </header>
-        <div id="feed-scroll">
-          <div class="feed account">
-            <div id="feed-list"></div>
-            <div id="feed-status"></div>
-            <div id="feed-sentinel"></div>
-          </div>
-        </div>
-        <a class="fab right" href="#/compose">+ Post</a>
-      </div>
-    </section>
-    <section id="page-notebook" class="page" hidden>
-      <iframe id="classic-frame" title="BJJ Flow notebook"></iframe>
-    </section>
-    <section id="page-map" class="page" hidden>
-      <div id="map" class="map"></div>
-      <div class="map-bar">
-        <button class="chip" id="mats-filter">Open mats this week</button>
-        <button class="chip" id="list-toggle">List</button>
-        <button class="chip" id="near-me" aria-label="Near me">📍</button>
-      </div>
-      <div id="map-msg" class="map-msg" hidden></div>
-      <div id="map-list" class="map-list" hidden></div>
-      <a class="fab" href="#/submit">+ Add your gym</a>
-    </section>
-    <section id="page-account" class="page" hidden>
-      <div id="account-root" class="account"></div>
-      <footer class="account app-foot">
-        <span id="app-version"></span>
-        <button class="link" id="hard-reload">Reload app (get latest version)</button>
-      </footer>
-    </section>
-    <section id="page-view" class="page" hidden>
-      <header class="viewbar">
-        <button class="back" id="view-back">‹ Back</button>
-        <div id="view-title" class="view-title"></div>
-      </header>
-      <div id="view-root" class="account"></div>
-    </section>
-  </main>
-
-  <nav id="tabbar">
-    <button class="tab" data-tab="feed"><span class="tab-ico">🏠</span>Feed</button>
-    <button class="tab" data-tab="map"><span class="tab-ico">📍</span>Map</button>
-    <button class="tab" data-tab="notebook"><span class="tab-ico">⬡</span>Notebook</button>
-    <button class="tab" data-tab="account"><span class="tab-ico">👤</span>Account</button>
-  </nav>
-
-  <script type="module" src="js/app.js"></script>
+  <p><a href="matmap/">Go to MatMap</a></p>
 </body>
 </html>
