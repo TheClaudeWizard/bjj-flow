@@ -4,7 +4,8 @@
 -- (no birthdate, email, bio or other profile fields). Pending, removed,
 -- banned and non-members get no rows. Banned people aren't listed, and
 -- neither is anyone on either side of a block with the caller (the owner
--- and the caller themselves are always listed).
+-- and the caller themselves are always listed). Under-18 members are only
+-- listed to themselves; owners still see everyone in Members (school_people).
 -- profiles stays own-row-only; this function is the only way in.
 
 create or replace function public.gym_roster(p_school uuid)
@@ -18,6 +19,7 @@ as $$
     and m.status = 'active'
     and p.banned_at is null
     and (m.role = 'owner' or p.id = auth.uid() or not public.is_blocked(auth.uid(), p.id))
+    and (public.is_adult(p.id) or p.id = auth.uid())
     and public.is_school_member(p_school)   -- caller: active, not banned (owners included)
   order by (m.role = 'owner') desc,
            array_position(array['black','brown','purple','blue','white'], p.belt),

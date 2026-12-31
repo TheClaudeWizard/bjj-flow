@@ -88,30 +88,46 @@ begin
   insert into public.blocks (blocker_id, blocked_id) values (u_blk, u_blue);
   update public.profiles set banned_at = now() where id = u_ban;
 
-  -- ── 3. Owner, coach and members see the roster, owner first, then by belt ──
-  -- (white belts sort by name: Blocker, Teen)
-  foreach who in array array[u_owner, u_black, u_coach, u_teen] loop
+  -- ── 3. Owner, coach and adult members see the adult roster, owner first, then by belt ──
+  -- (banned, pending and removed left out; the under-18 member isn't listed to adults)
+  foreach who in array array[u_owner, u_black, u_coach] loop
     perform set_config('request.jwt.claims', json_build_object('sub', who, 'role', 'authenticated')::text, true);
     set local role authenticated;
     select count(*), string_agg(display_name, ',') into v_n, v_names from public.gym_roster(g1);
     reset role;
-    if v_names is distinct from 'Owner,Black,Coach,Blue,Blocker,Teen' then
-      raise exception 'FAIL: roster for user % should be Owner,Black,Coach,Blue,Blocker,Teen (banned/pending/removed left out), got %', who, v_names;
+    if v_names is distinct from 'Owner,Black,Coach,Blue,Blocker' then
+      raise exception 'FAIL: roster for user % should be Owner,Black,Coach,Blue,Blocker, got %', who, v_names;
     end if;
+  end loop;
+  -- The under-18 member sees the adults and themselves (white belts sort by name: Blocker, Teen).
+  perform set_config('request.jwt.claims', json_build_object('sub', u_teen, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select string_agg(display_name, ',') into v_names from public.gym_roster(g1);
+  reset role;
+  if v_names is distinct from 'Owner,Black,Coach,Blue,Blocker,Teen' then
+    raise exception 'FAIL: the under-18 member should see the adults and themselves, got %', v_names;
+  end if;
+  -- No adult sees the under-18 member.
+  foreach who in array array[u_owner, u_blue, u_black, u_coach, u_blk] loop
+    perform set_config('request.jwt.claims', json_build_object('sub', who, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into v_n from public.gym_roster(g1) where display_name = 'Teen';
+    reset role;
+    if v_n <> 0 then raise exception 'FAIL: an adult (user %) can see the under-18 member on the roster', who; end if;
   end loop;
   -- Blocks: neither side sees the other; both still see the owner and themselves.
   perform set_config('request.jwt.claims', json_build_object('sub', u_blue, 'role', 'authenticated')::text, true);
   set local role authenticated;
   select string_agg(display_name, ',') into v_names from public.gym_roster(g1);
   reset role;
-  if v_names is distinct from 'Owner,Black,Coach,Blue,Teen' then
+  if v_names is distinct from 'Owner,Black,Coach,Blue' then
     raise exception 'FAIL: blocked member should not see the person who blocked them; got %', v_names;
   end if;
   perform set_config('request.jwt.claims', json_build_object('sub', u_blk, 'role', 'authenticated')::text, true);
   set local role authenticated;
   select string_agg(display_name, ',') into v_names from public.gym_roster(g1);
   reset role;
-  if v_names is distinct from 'Owner,Black,Coach,Blocker,Teen' then
+  if v_names is distinct from 'Owner,Black,Coach,Blocker' then
     raise exception 'FAIL: a member who blocked someone should not see them; got %', v_names;
   end if;
   -- Blocking the owner doesn't hide the owner.
