@@ -317,22 +317,25 @@ async function drawJoin(id) {
 
 // Roster: only for active members (owners included). gym_roster() returns
 // nothing to anyone else, and only name, @username, belt and owner.
+let rosterSeq = 0;
 async function drawRoster(id) {
   const el = $('roster');
+  const my = ++rosterSeq; // only the newest call draws
+  const stale = () => my !== rosterSeq || openId !== id || !el?.isConnected;
   let s;
   try { s = await session(); } catch { return; }
-  if (openId !== id || !el?.isConnected) return;
+  if (stale()) return;
   if (membership(s, id)?.status !== 'active') { el.innerHTML = ''; return; }
   el.innerHTML = '<h3 class="mm-h">Roster</h3><div class="skel skel-item"></div>';
   const { data: people, error } = await supabase.rpc('gym_roster', { p_school: id });
-  if (openId !== id || !el.isConnected) return;
+  if (stale()) return;
   if (error) { el.innerHTML = `<h3 class="mm-h">Roster</h3><p class="sub mm-none">Couldn't load the roster: ${esc(friendlyError(error))}</p>`; return; }
   if (!people?.length) { el.innerHTML = ''; return; }
   el.innerHTML = `<h3 class="mm-h">Roster · ${people.length}</h3>
     <ul class="mm-roster">${people.map((p) => `<li>
       <span class="mm-roster-who"><b>${esc(p.display_name || p.username || 'Member')}</b>${p.username ? `<span>@${esc(p.username)}</span>` : ''}</span>
       ${p.is_owner ? '<span class="mm-tag">Owner</span>' : ''}
-      <span class="belt ${esc(p.belt)}">${esc(cap(p.belt))}</span></li>`).join('')}</ul>`;
+      ${p.belt ? `<span class="belt ${esc(p.belt)}">${esc(cap(p.belt))}</span>` : ''}</li>`).join('')}</ul>`;
 }
 
 function closeSheet() {

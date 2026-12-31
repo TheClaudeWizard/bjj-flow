@@ -2,7 +2,9 @@
 -- Active members and owners of a gym can list that gym's active members:
 -- display name, @username, belt, and whether they're the owner. Nothing else
 -- (no birthdate, email, bio or other profile fields). Pending, removed,
--- banned and non-members get no rows. Banned people aren't listed.
+-- banned and non-members get no rows. Banned people aren't listed, and
+-- neither is anyone on either side of a block with the caller (the owner
+-- and the caller themselves are always listed).
 -- profiles stays own-row-only; this function is the only way in.
 
 create or replace function public.gym_roster(p_school uuid)
@@ -15,6 +17,7 @@ as $$
   where m.school_id = p_school
     and m.status = 'active'
     and p.banned_at is null
+    and (m.role = 'owner' or p.id = auth.uid() or not public.is_blocked(auth.uid(), p.id))
     and public.is_school_member(p_school)   -- caller: active, not banned (owners included)
   order by (m.role = 'owner') desc,
            array_position(array['black','brown','purple','blue','white'], p.belt),

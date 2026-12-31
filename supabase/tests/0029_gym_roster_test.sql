@@ -15,6 +15,9 @@ declare
   u_owner2 uuid := gen_random_uuid();  -- owns gym 2
   u_other  uuid := gen_random_uuid();  -- approved member of gym 2
   u_ban    uuid := gen_random_uuid();  -- approved member of gym 1, banned
+  u_coach  uuid := gen_random_uuid();  -- coach of gym 1 (full app role), purple
+  u_teen   uuid := gen_random_uuid();  -- approved member of gym 1, under 18
+  u_blk    uuid := gen_random_uuid();  -- approved member of gym 1 who blocked u_blue
   g1 uuid; g2 uuid;
   v_n int; v_names text; v_cols text; r record;
   who uuid;
@@ -59,14 +62,19 @@ begin
   -- ── 2. People and gyms ─────────────────────────────────────
   insert into auth.users (id, email)
     select x, 'test0029_' || left(x::text, 8) || '@example.com'
-    from unnest(array[u_owner, u_blue, u_black, u_pend, u_gone, u_out, u_owner2, u_other, u_ban]) x;
+    from unnest(array[u_owner, u_blue, u_black, u_pend, u_gone, u_out, u_owner2, u_other, u_ban, u_coach, u_teen, u_blk]) x;
   update public.profiles set username = 't29_' || left(replace(id::text, '-', ''), 12)
-    where id in (u_owner, u_blue, u_black, u_pend, u_gone, u_out, u_owner2, u_other, u_ban);
+    where id in (u_owner, u_blue, u_black, u_pend, u_gone, u_out, u_owner2, u_other, u_ban, u_coach, u_teen, u_blk);
   update public.profiles set display_name = 'Owner', belt = 'white' where id = u_owner;
   update public.profiles set display_name = 'Blue', belt = 'blue' where id = u_blue;
   update public.profiles set display_name = 'Black', belt = 'black' where id = u_black;
+  update public.profiles set display_name = 'Coach', belt = 'purple' where id = u_coach;
+  update public.profiles set display_name = 'Teen', belt = 'white' where id = u_teen;
+  update public.profiles set display_name = 'Blocker', belt = 'white' where id = u_blk;
   update public.profile_private set birthdate = current_date - interval '30 years'
-    where user_id in (u_owner, u_blue, u_black, u_pend, u_gone, u_out, u_owner2, u_other, u_ban);
+    where user_id in (u_owner, u_blue, u_black, u_pend, u_gone, u_out, u_owner2, u_other, u_ban, u_coach, u_blk);
+  update public.profile_private set birthdate = current_date - interval '16 years' where user_id = u_teen;
+  update public.profiles set is_minor = true where id = u_teen;
   insert into public.schools (name, city, state, lat, lng, owner_id)
     values ('Test 0029 Gym One', 'Tulsa', 'OK', 36.1, -95.9, u_owner) returning id into g1;
   insert into public.schools (name, city, state, lat, lng, owner_id)
@@ -75,18 +83,44 @@ begin
   insert into public.school_members (school_id, user_id, role, status) values
     (g1, u_blue, 'member', 'active'), (g1, u_black, 'member', 'active'),
     (g1, u_pend, 'member', 'requested'), (g1, u_gone, 'member', 'removed'),
-    (g2, u_other, 'member', 'active'), (g1, u_ban, 'member', 'active');
+    (g2, u_other, 'member', 'active'), (g1, u_ban, 'member', 'active'),
+    (g1, u_coach, 'coach', 'active'), (g1, u_teen, 'member', 'active'), (g1, u_blk, 'member', 'active');
+  insert into public.blocks (blocker_id, blocked_id) values (u_blk, u_blue);
   update public.profiles set banned_at = now() where id = u_ban;
 
-  -- ── 3. Owner and members see the roster, owner first, then by belt ──
-  foreach who in array array[u_owner, u_blue, u_black] loop
+  -- ── 3. Owner, coach and members see the roster, owner first, then by belt ──
+  -- (white belts sort by name: Blocker, Teen)
+  foreach who in array array[u_owner, u_black, u_coach, u_teen] loop
     perform set_config('request.jwt.claims', json_build_object('sub', who, 'role', 'authenticated')::text, true);
     set local role authenticated;
     select count(*), string_agg(display_name, ',') into v_n, v_names from public.gym_roster(g1);
     reset role;
-    if v_n <> 3 then raise exception 'FAIL: expected 3 people on the roster (banned/pending/removed left out), got % for user %', v_n, who; end if;
-    if v_names <> 'Owner,Black,Blue' then raise exception 'FAIL: roster order should be Owner,Black,Blue, got %', v_names; end if;
+    if v_names is distinct from 'Owner,Black,Coach,Blue,Blocker,Teen' then
+      raise exception 'FAIL: roster for user % should be Owner,Black,Coach,Blue,Blocker,Teen (banned/pending/removed left out), got %', who, v_names;
+    end if;
   end loop;
+  -- Blocks: neither side sees the other; both still see the owner and themselves.
+  perform set_config('request.jwt.claims', json_build_object('sub', u_blue, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select string_agg(display_name, ',') into v_names from public.gym_roster(g1);
+  reset role;
+  if v_names is distinct from 'Owner,Black,Coach,Blue,Teen' then
+    raise exception 'FAIL: blocked member should not see the person who blocked them; got %', v_names;
+  end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', u_blk, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select string_agg(display_name, ',') into v_names from public.gym_roster(g1);
+  reset role;
+  if v_names is distinct from 'Owner,Black,Coach,Blocker,Teen' then
+    raise exception 'FAIL: a member who blocked someone should not see them; got %', v_names;
+  end if;
+  -- Blocking the owner doesn't hide the owner.
+  insert into public.blocks (blocker_id, blocked_id) values (u_black, u_owner);
+  perform set_config('request.jwt.claims', json_build_object('sub', u_black, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into v_n from public.gym_roster(g1) where is_owner;
+  reset role;
+  if v_n <> 1 then raise exception 'FAIL: the owner should stay on the roster even when blocked'; end if;
 
   -- ── 4. Everyone else sees nothing ──────────────────────────
   foreach who in array array[u_pend, u_gone, u_out, u_other, u_owner2, u_ban] loop
