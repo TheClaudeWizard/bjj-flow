@@ -10,7 +10,7 @@
 // Bump CACHE only when the SHELL list changes. It only deletes caches that
 // start with "matmap-", never the full app's.
 
-const CACHE = 'matmap-v6';
+const CACHE = 'matmap-v7';
 const PREFIX = 'matmap-';
 const SHELL = [
   './',
@@ -22,6 +22,7 @@ const SHELL = [
   'js/boot.js',
   'js/app.js',
   'js/config.js',
+  'js/update.js',
   'js/store.js',
   'js/data.js',
   'js/listing.js',
