@@ -4,7 +4,7 @@
 // while the page is open, shows how far each gym is).
 import { supabase } from '../../js/supabase.js';
 import { loadMapLib, MAP_STYLE, HOME_CENTER, HOME_ZOOM } from '../../js/geo.js';
-import { esc, friendlyError, busy } from '../../js/ui.js';
+import { esc, friendlyError, busy, cap } from '../../js/ui.js';
 import { loadAll, upcoming } from './data.js';
 import { itemHtml, dayLabel, gymLinks, shareGym, clockParts, dayShort } from './listing.js';
 import { session, refresh as refreshSession, isReady, membership } from './session.js';
@@ -251,9 +251,11 @@ function openSheet(id) {
     <div id="join" class="mm-join"><div class="skel skel-item"></div></div>
     ${g.description ? `<h3 class="mm-h">About</h3><p class="mm-desc">${esc(g.description)}</p>` : ''}
     ${later.length ? `<h3 class="mm-h">Later this week</h3>${later.map((d) => `<div class="day"><div class="day-name">${esc(dayLabel(d.date))}</div>
-      ${d.items.map((it) => itemHtml(it, { showGym: false })).join('')}</div>`).join('')}` : ''}`;
+      ${d.items.map((it) => itemHtml(it, { showGym: false })).join('')}</div>`).join('')}` : ''}
+    <div id="roster"></div>`;
   $('share').onclick = () => shareGym(id, g.name);
   drawJoin(id);
+  drawRoster(id);
   $('sheet').hidden = false;
   $('sheet-backdrop').hidden = false;
   document.body.classList.add('mm-sheet-open');
@@ -301,6 +303,7 @@ async function drawJoin(id) {
     }
     await refreshSession();
     drawJoin(id);
+    drawRoster(id);
   });
   el.querySelector('#leave')?.addEventListener('click', async () => {
     if (!confirm(m.status === 'active' ? 'Leave this gym? You\'ll stop seeing its announcements.' : 'Cancel your request?')) return;
@@ -308,7 +311,31 @@ async function drawJoin(id) {
     if (error) return alert(friendlyError(error));
     await refreshSession();
     drawJoin(id);
+    drawRoster(id);
   });
+}
+
+// Roster: only for active members (owners included). gym_roster() returns
+// nothing to anyone else, and only name, @username, belt and owner.
+let rosterSeq = 0;
+async function drawRoster(id) {
+  const el = $('roster');
+  const my = ++rosterSeq; // only the newest call draws
+  const stale = () => my !== rosterSeq || openId !== id || !el?.isConnected;
+  let s;
+  try { s = await session(); } catch { return; }
+  if (stale()) return;
+  if (membership(s, id)?.status !== 'active') { el.innerHTML = ''; return; }
+  el.innerHTML = '<h3 class="mm-h">Roster</h3><div class="skel skel-item"></div>';
+  const { data: people, error } = await supabase.rpc('gym_roster', { p_school: id });
+  if (stale()) return;
+  if (error) { el.innerHTML = `<h3 class="mm-h">Roster</h3><p class="sub mm-none">Couldn't load the roster: ${esc(friendlyError(error))}</p>`; return; }
+  if (!people?.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<h3 class="mm-h">Roster · ${people.length}</h3>
+    <ul class="mm-roster">${people.map((p) => `<li>
+      <span class="mm-roster-who"><b>${esc(p.display_name || p.username || 'Member')}</b>${p.username ? `<span>@${esc(p.username)}</span>` : ''}</span>
+      ${p.is_owner ? '<span class="mm-tag">Owner</span>' : ''}
+      ${p.belt ? `<span class="belt ${esc(p.belt)}">${esc(cap(p.belt))}</span>` : ''}</li>`).join('')}</ul>`;
 }
 
 function closeSheet() {
@@ -321,7 +348,7 @@ function closeSheet() {
 
 // Session changed (signed in/out, joined): redraw the open sheet's join area.
 export function sessionChanged() {
-  if (openId && !$('sheet').hidden) drawJoin(openId);
+  if (openId && !$('sheet').hidden) { drawJoin(openId); drawRoster(openId); }
 }
 
 export function sheetOpen() { return !$('sheet').hidden; }

@@ -60,6 +60,7 @@ Small SQL functions so every rule reads the same way:
 ### `school_members` (people *with accounts* who belong to a school)
 `school_id`, `user_id`, `role` (member | coach | owner), `status` (requested | active | removed)
 - **Read:** staff see all members of their school. Members see other *active adult* members only if `roster_visibility = members`. You always see your own row.
+- **MatMap roster (0029):** `gym_roster(school)` lists a gym's active members (display name, @username, belt, owner flag) to that gym's active members and owners, whatever `roster_visibility` is. Banned people and anyone on either side of a block with the caller are left out (the owner always shows). Under-18 members are listed only to themselves (adults see adults); owners still see everyone through `school_people()`.
 - **Insert:** a user can *request* to join (status `requested`, role `member`). Staff can add people.
 - **Update:** staff approve or remove plain members. Only an owner can change roles (grant coach or owner). The school's original owner can't be demoted or removed (trigger). Banned users are never staff or members.
 - *Phase 1:* names come from the `school_people(school)` function (username, display name, belt, role, status), since `profiles` is still own-row-only. Staff can't add people by username yet: members request to join and staff approve.
