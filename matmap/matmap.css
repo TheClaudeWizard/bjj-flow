@@ -401,5 +401,8 @@ body.mm-doc .mm-doc-back{color:var(--ink);display:inline-flex;align-items:center
   padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 16px) 6px calc(env(safe-area-inset-left) + 16px);
   background:var(--bg);border-bottom:1px solid var(--ink);color:var(--ink);
   font-family:var(--mono);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;}
+.mm-update-acts{display:flex;gap:6px;flex:none;}
+.mm-update-later{min-height:44px;padding:0 10px;border:0;background:transparent;color:var(--ink);
+  font:inherit;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;text-decoration:underline;text-underline-offset:3px;}
 .mm-update-btn{min-height:44px;padding:0 14px;border:1px solid var(--ink);border-radius:0;background:var(--ink);color:var(--bg);
   font:inherit;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;}

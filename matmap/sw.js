@@ -78,6 +78,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const sameOrigin = new URL(req.url).origin === self.location.origin;
   if (!sameOrigin && !req.url.startsWith(CDN)) return; // Supabase, map tiles: straight to network
+  if (sameOrigin && new URL(req.url).searchParams.has('mm-update-check')) return; // js/update.js: network only, never cached
 
   e.respondWith(networkFirst(e, req, sameOrigin));
 });

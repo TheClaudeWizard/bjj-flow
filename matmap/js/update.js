@@ -23,11 +23,11 @@ async function check() {
   if (checking || shown) return;
   if (!navigator.serviceWorker?.controller) return; // first install / first visit
   const last = get('update-checked', 0);
-  if (typeof last === 'number' && Date.now() - last < EVERY_MS) return;
+  if (typeof last === 'number' && Math.abs(Date.now() - last) < EVERY_MS) return;
   checking = true;
   set('update-checked', Date.now());
   try {
-    const res = await fetch('js/config.js', { cache: 'no-store' });
+    const res = await fetch('js/config.js?mm-update-check=1', { cache: 'no-store' });
     if (!res.ok) return;
     const m = (await res.text()).match(/MATMAP_VERSION\s*=\s*['"]([^'"]+)['"]/);
     if (m && isNewer(m[1], MATMAP_VERSION)) showBar();
@@ -41,10 +41,13 @@ function showBar() {
   const bar = document.createElement('div');
   bar.className = 'mm-update';
   bar.setAttribute('role', 'status');
-  bar.innerHTML = '<span>New version ready</span><button type="button" class="mm-update-btn">Update</button>';
-  bar.querySelector('button').onclick = () => location.reload();
+  bar.innerHTML = `<span>New version ready</span>
+    <span class="mm-update-acts"><button type="button" class="mm-update-later">Later</button>
+    <button type="button" class="mm-update-btn">Update</button></span>`;
+  bar.querySelector('.mm-update-btn').onclick = () => location.reload();
+  // Later: hide it (it covers the header and Back); the next check can show it again.
+  bar.querySelector('.mm-update-later').onclick = () => { bar.remove(); shown = false; };
   document.body.appendChild(bar);
-  document.body.classList.add('mm-has-update');
 }
 
 export function watchForUpdates() {
