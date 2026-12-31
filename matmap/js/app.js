@@ -8,6 +8,7 @@ import { showProfile } from './profile.js';
 import { gymHome, membersView, composeView, listGymView } from './owner.js';
 import { onSession, session, ownedGyms, activeGyms } from './session.js';
 import { get, set } from './store.js';
+import { watchForUpdates } from './update.js';
 import { editView } from '../../js/gym-form.js';
 import { scheduleView, openMatsView } from '../../js/gym-schedule.js';
 
@@ -174,6 +175,7 @@ route();
 // First tab is drawn: take down the loading screen (see js/boot.js).
 document.documentElement.dataset.mmReady = '1';
 document.getElementById('mm-boot')?.remove();
+watchForUpdates();
 
 if ('serviceWorker' in navigator) {
   // Its own worker, scoped to /matmap/ only. The full app's worker skips /matmap/.
