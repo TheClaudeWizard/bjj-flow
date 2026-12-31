@@ -36,7 +36,8 @@ async function fetchGyms(ids) {
   // One-off open mats in the window, plus weekly series that started earlier (0030).
   let o = supabase.from('open_mats')
     .select('id,school_id,starts_at,ends_at,title,details,gi_nogi,drop_in_fee_cents,status,repeat_days,repeat_until')
-    .or(`starts_at.gte."${startOfToday()}",repeat_days.not.is.null`).lte('starts_at', until).order('starts_at');
+    .or(`starts_at.gte."${startOfToday()}",and(repeat_days.not.is.null,status.eq.scheduled,or(repeat_until.is.null,repeat_until.gte.${ymd(new Date())}))`)
+    .lte('starts_at', until).order('starts_at');
   // Skipped dates of classes and open mat series.
   const today = new Date();
   let k = supabase.from('schedule_skips').select('class_id,open_mat_id,skip_date')
@@ -52,7 +53,9 @@ async function fetchGyms(ids) {
     gyms,
     byId: new Map(gyms.map((g) => [g.id, g])),
     classes: (cr.data || []).filter((x) => keep.has(x.school_id)),
-    mats: (or.data || []).filter((x) => keep.has(x.school_id) && (!x.repeat_until || x.repeat_until >= ymd(today))),
+    // A cancelled weekly series drops off schedules (a cancelled one-off still shows once).
+    mats: (or.data || []).filter((x) => keep.has(x.school_id) && (!x.repeat_until || x.repeat_until >= ymd(today))
+      && !(x.repeat_days?.length && x.status === 'cancelled')),
     // "c:<class id>:<date>" / "m:<open mat id>:<date>". A failed skips load just shows no skips.
     skips: new Set((kr.error ? [] : kr.data || []).map((x) => (x.class_id ? `c:${x.class_id}` : `m:${x.open_mat_id}`) + `:${x.skip_date}`)),
   };

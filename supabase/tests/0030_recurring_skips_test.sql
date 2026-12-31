@@ -43,6 +43,10 @@ begin
      or has_table_privilege('authenticated', 'public.schedule_skips', 'update') then
     raise exception 'FAIL: schedule_skips grants are too wide';
   end if;
+  if has_column_privilege('anon', 'public.schedule_skips', 'created_by', 'select')
+     or has_column_privilege('authenticated', 'public.schedule_skips', 'created_by', 'select') then
+    raise exception 'FAIL: who added a skip should not be readable';
+  end if;
 
   -- ── 2. People, gyms, a class each ──────────────────────────
   insert into auth.users (id, email)
@@ -91,14 +95,19 @@ begin
     insert into public.open_mats (school_id, starts_at, repeat_days) values (g1, now() + interval '1 day', '{}'::smallint[]);
     raise exception 'FAIL: repeat_days accepted an empty list';
   exception when check_violation then null; end;
+  begin
+    insert into public.open_mats (school_id, starts_at, repeat_days) values (g1, now() + interval '1 day', '{{1,2},{3,4}}'::smallint[]);
+    raise exception 'FAIL: repeat_days accepted a nested list';
+  exception when check_violation then null; end;
 
   -- ── 4. Owner skips dates of their own class and open mat ───
   perform set_config('request.jwt.claims', json_build_object('sub', u_owner, 'role', 'authenticated')::text, true);
   set local role authenticated;
   insert into public.schedule_skips (school_id, class_id, skip_date, created_by)
-    values (g1, c1, current_date + 7, u_stud) returning id, created_by into s1, v_by;
+    values (g1, c1, current_date + 7, u_stud) returning id into s1;
   insert into public.schedule_skips (school_id, open_mat_id, skip_date) values (g1, m1, current_date + 3);
   reset role;
+  select created_by into v_by from public.schedule_skips where id = s1;
   if v_by <> u_owner then raise exception 'FAIL: created_by should be the person who added the skip'; end if;
 
   -- Same date twice: refused.
@@ -171,6 +180,7 @@ begin
   reset role;
 
   -- ── 5. Who can read skips ──────────────────────────────────
+  perform set_config('request.jwt.claims', '', true);  -- as the dashboard (no signed-in user)
   insert into public.schedule_skips (school_id, class_id, skip_date) values (g3, c3, current_date + 2);  -- as the dashboard
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   set local role anon;
@@ -190,6 +200,7 @@ begin
   get diagnostics v_n = row_count;
   reset role;
   if v_n <> 1 then raise exception 'FAIL: the owner could not remove a skip'; end if;
+  perform set_config('request.jwt.claims', '', true);
   insert into public.schedule_skips (school_id, class_id, skip_date) values (g1, c1, current_date + 21);
   delete from public.classes where id = c1;
   if exists (select 1 from public.schedule_skips where class_id = c1) then

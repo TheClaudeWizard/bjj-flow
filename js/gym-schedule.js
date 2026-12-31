@@ -22,7 +22,7 @@ function skippedLine(kind, item, keys) {
   return days.length ? `<div class="small left skipped">Skipped: ${days.map((d) => esc(fmtDay(new Date(`${d}T12:00:00`)))).join(' · ')}</div>` : '';
 }
 // Pick one of the next dates to skip, or one already skipped to bring back.
-async function pickSkip(root, id, kind, item, keys, ctx) {
+async function pickSkip(id, kind, item, keys, ctx) {
   const dates = nextDates(item, 6);
   if (!dates.length) return alert('No upcoming dates to skip.');
   const d = await sheet(dates.map((x) => {
@@ -104,7 +104,7 @@ export async function scheduleView(root, [id], ctx) {
       ${skips.error ? `<p class="sub">Couldn't load skipped dates: ${esc(friendlyError(skips.error))}</p>` : ''}`;
 
     wirePicker(root);
-    root.querySelectorAll('[data-skip]').forEach((b) => { b.onclick = () => pickSkip(root, id, 'c', list.find((x) => x.id === b.dataset.skip), keys, ctx); });
+    root.querySelectorAll('[data-skip]').forEach((b) => { b.onclick = () => pickSkip(id, 'c', list.find((x) => x.id === b.dataset.skip), keys, ctx); });
     root.querySelector('#cancel')?.addEventListener('click', () => { editing = null; draw(); });
     root.querySelectorAll('[data-edit]').forEach((b) => { b.onclick = () => {
       editing = list.find((x) => x.id === b.dataset.edit); draw(); root.scrollIntoView?.();
@@ -144,7 +144,7 @@ export async function openMatsView(root, [id], ctx) {
   const [name, { data: all, error }, skips] = await Promise.all([
     schoolName(id),
     supabase.from('open_mats').select('*').eq('school_id', id)
-      .or(`starts_at.gte."${since}",repeat_days.not.is.null`).order('starts_at'),
+      .or(`starts_at.gte."${since}",and(repeat_days.not.is.null,or(repeat_until.is.null,repeat_until.gte.${ymd(new Date(since))})))`).order('starts_at'),
     loadSkips(id),
   ]);
   if (!ctx.alive()) return;
@@ -223,7 +223,7 @@ export async function openMatsView(root, [id], ctx) {
       root.querySelectorAll('.daypick button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.day) === d.getDay())));
     }
   };
-  root.querySelectorAll('[data-skip]').forEach((b) => { b.onclick = () => pickSkip(root, id, 'm', all.find((x) => x.id === b.dataset.skip), keys, ctx); });
+  root.querySelectorAll('[data-skip]').forEach((b) => { b.onclick = () => pickSkip(id, 'm', all.find((x) => x.id === b.dataset.skip), keys, ctx); });
   root.querySelectorAll('[data-toggle]').forEach((b) => { b.onclick = async () => {
     const m = all.find((x) => x.id === b.dataset.toggle);
     if (b.dataset.to === 'cancelled' && isRepeating(m) && !confirm('Cancel every date of this weekly open mat? To cancel just one week, use Skip a date.')) return;

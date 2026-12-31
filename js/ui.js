@@ -132,11 +132,13 @@ export function nextDates(item, n = 6) {
   const now = new Date();
   const out = [];
   if ('day_of_week' in item) {
+    // Over at its end time, or 90 minutes after the start (same as the schedule).
     const [h, mi] = (item.end_time || item.start_time).split(':').map(Number);
+    const extra = item.end_time ? 0 : 90;
     for (let i = 0; out.length < n && i < 7 * n + 7; i++) {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
       if (d.getDay() !== item.day_of_week) continue;
-      if (i === 0 && new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, mi) < now) continue;
+      if (i === 0 && new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, mi + extra) < now) continue;
       out.push(d);
     }
     return out;
