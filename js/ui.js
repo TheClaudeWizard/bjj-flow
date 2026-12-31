@@ -94,6 +94,70 @@ export function startOfToday() {
 export const matEnd = (m) => new Date(m.ends_at || new Date(m.starts_at).getTime() + 3 * 3600e3);
 export const matOver = (m) => matEnd(m) < new Date();
 
+// ── Weekly repeating open mats + skipped dates (0030) ────────
+// "2026-01-05" for a Date, in the phone's time zone (skip_date / repeat_until use this).
+export const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const isRepeating = (m) => Array.isArray(m?.repeat_days) && m.repeat_days.length > 0;
+const dayStart = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+// Sessions of an open mat starting in [from, to), as [{ start, end }].
+// One-off: its own time. Weekly: on repeat_days, from the first date on,
+// up to repeat_until (inclusive), at the first session's time and length.
+export function matSessions(m, from, to) {
+  const s0 = new Date(m.starts_at);
+  const len = m.ends_at ? new Date(m.ends_at) - s0 : null;
+  if (!isRepeating(m)) return s0 >= from && s0 < to ? [{ start: s0, end: m.ends_at ? new Date(m.ends_at) : null }] : [];
+  const out = [];
+  for (let d = dayStart(new Date(Math.max(from, dayStart(s0)))); d < to; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+    if (m.repeat_until && ymd(d) > m.repeat_until) break;
+    if (!m.repeat_days.includes(d.getDay())) continue;
+    const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), s0.getHours(), s0.getMinutes());
+    if (start < from || start >= to) continue;
+    out.push({ start, end: len != null ? new Date(start.getTime() + len) : null });
+  }
+  return out;
+}
+
+// Over and done: a one-off that has ended, or a series past its last date.
+export function seriesOver(m) {
+  if (!isRepeating(m)) return matOver(m);
+  if (!m.repeat_until) return false;
+  const last = new Date(`${m.repeat_until}T23:59:59`);
+  return last < new Date();
+}
+
+// The next `n` dates (Date at local midnight) a weekly class or a repeating
+// open mat runs, from today on (sessions already over today are skipped).
+export function nextDates(item, n = 6) {
+  const now = new Date();
+  const out = [];
+  if ('day_of_week' in item) {
+    const [h, mi] = (item.end_time || item.start_time).split(':').map(Number);
+    for (let i = 0; out.length < n && i < 7 * n + 7; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+      if (d.getDay() !== item.day_of_week) continue;
+      if (i === 0 && new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, mi) < now) continue;
+      out.push(d);
+    }
+    return out;
+  }
+  const to = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7 * n + 7);
+  return matSessions(item, dayStart(now), to)
+    .filter((x) => (x.end || new Date(x.start.getTime() + 3 * 3600e3)) > now)
+    .slice(0, n).map((x) => dayStart(x.start));
+}
+
+// "Every Tue & Sat" (+ " · until Feb 28").
+const SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export function repeatLabel(m) {
+  const days = [...m.repeat_days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => SHORT[d]);
+  const list = days.length === 7 ? 'day' : days.length > 1 ? `${days.slice(0, -1).join(', ')} & ${days[days.length - 1]}` : days[0];
+  const until = m.repeat_until ? ` · until ${new Date(`${m.repeat_until}T12:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' })}` : '';
+  return `Every ${list}${until}`;
+}
+// "Mon, Jan 5"
+export const fmtDay = (d) => d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+
 // A visible red box for a failed load, instead of silently showing nothing.
 export function errorBox(what, error) {
   console.error(what, error);

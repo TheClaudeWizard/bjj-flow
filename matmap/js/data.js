@@ -2,7 +2,7 @@
 // Works logged out: the database only returns rows for verified gyms.
 import { supabase } from '../../js/supabase.js';
 import { PUBLIC_COLS } from '../../js/gym-form.js';
-import { startOfToday } from '../../js/ui.js';
+import { startOfToday, ymd, matSessions } from '../../js/ui.js';
 
 const FRESH_MS = 60_000;
 let cache = null;
@@ -25,7 +25,7 @@ export function loadAll({ force = false } = {}) {
 
 // Your own gyms for the Class Feed (test gyms included, so testing works).
 export function loadGyms(ids) {
-  return ids.length ? fetchGyms(ids) : Promise.resolve({ gyms: [], byId: new Map(), classes: [], mats: [] });
+  return ids.length ? fetchGyms(ids) : Promise.resolve({ gyms: [], byId: new Map(), classes: [], mats: [], skips: new Set() });
 }
 
 async function fetchGyms(ids) {
@@ -33,11 +33,16 @@ async function fetchGyms(ids) {
   let s = supabase.from('schools').select(PUBLIC_COLS).eq('status', 'verified').order('name');
   let c = supabase.from('classes').select('id,school_id,title,day_of_week,start_time,end_time,kind,instructor')
     .eq('active', true).order('start_time');
+  // One-off open mats in the window, plus weekly series that started earlier (0030).
   let o = supabase.from('open_mats')
-    .select('id,school_id,starts_at,ends_at,title,details,gi_nogi,drop_in_fee_cents,status')
-    .gte('starts_at', startOfToday()).lte('starts_at', until).order('starts_at');
-  if (ids) { s = s.in('id', ids); c = c.in('school_id', ids); o = o.in('school_id', ids); }
-  const [sr, cr, or] = await Promise.all([s, c, o]);
+    .select('id,school_id,starts_at,ends_at,title,details,gi_nogi,drop_in_fee_cents,status,repeat_days,repeat_until')
+    .or(`starts_at.gte."${startOfToday()}",repeat_days.not.is.null`).lte('starts_at', until).order('starts_at');
+  // Skipped dates of classes and open mat series.
+  const today = new Date();
+  let k = supabase.from('schedule_skips').select('class_id,open_mat_id,skip_date')
+    .gte('skip_date', ymd(today)).lte('skip_date', ymd(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 8)));
+  if (ids) { s = s.in('id', ids); c = c.in('school_id', ids); o = o.in('school_id', ids); k = k.in('school_id', ids); }
+  const [sr, cr, or, kr] = await Promise.all([s, c, o, k]);
   const err = sr.error || cr.error || or.error;
   if (err) throw err;
   // Signed-in gym staff can also read their own unverified gym's rows: drop them here.
@@ -47,13 +52,15 @@ async function fetchGyms(ids) {
     gyms,
     byId: new Map(gyms.map((g) => [g.id, g])),
     classes: (cr.data || []).filter((x) => keep.has(x.school_id)),
-    mats: (or.data || []).filter((x) => keep.has(x.school_id)),
+    mats: (or.data || []).filter((x) => keep.has(x.school_id) && (!x.repeat_until || x.repeat_until >= ymd(today))),
+    // "c:<class id>:<date>" / "m:<open mat id>:<date>". A failed skips load just shows no skips.
+    skips: new Set((kr.error ? [] : kr.data || []).map((x) => (x.class_id ? `c:${x.class_id}` : `m:${x.open_mat_id}`) + `:${x.skip_date}`)),
   };
 }
 
 // Everything happening in the next `days` days (today first), as
 // [{ date, items: [{ type: 'class'|'mat', gym, start: Date, end: Date|null, ... }] }].
-export function upcoming({ byId, classes, mats }, { only = null, days = 7 } = {}) {
+export function upcoming({ byId, classes, mats, skips = new Set() }, { only = null, days = 7 } = {}) {
   const keep = (id) => (only ? only.includes(id) : true) && byId.has(id);
   const now = new Date();
   const out = [];
@@ -67,15 +74,17 @@ export function upcoming({ byId, classes, mats }, { only = null, days = 7 } = {}
       const end = c.end_time ? atTime(date, c.end_time) : null;
       if ((end || new Date(start.getTime() + 90 * 60e3)) < now) continue; // already over today
       items.push({ type: 'class', id: c.id, gym: byId.get(c.school_id), start, end, title: c.title,
-        kind: c.kind, instructor: c.instructor });
+        kind: c.kind, instructor: c.instructor, cancelled: skips.has(`c:${c.id}:${ymd(date)}`) });
     }
     for (const m of mats) {
-      const start = new Date(m.starts_at);
-      if (start < date || start >= next || !keep(m.school_id)) continue;
-      const end = m.ends_at ? new Date(m.ends_at) : null;
-      if ((end || new Date(start.getTime() + 3 * 3600e3)) < now) continue;
-      items.push({ type: 'mat', id: m.id, gym: byId.get(m.school_id), start, end, title: m.title || 'Open mat',
-        gi_nogi: m.gi_nogi, fee: m.drop_in_fee_cents, details: m.details, cancelled: m.status === 'cancelled' });
+      if (!keep(m.school_id)) continue;
+      // One-off: its own date. Weekly series: each matching weekday (0030).
+      for (const { start, end } of matSessions(m, date, next)) {
+        if ((end || new Date(start.getTime() + 3 * 3600e3)) < now) continue;
+        items.push({ type: 'mat', id: m.id, gym: byId.get(m.school_id), start, end, title: m.title || 'Open mat',
+          gi_nogi: m.gi_nogi, fee: m.drop_in_fee_cents, details: m.details,
+          cancelled: m.status === 'cancelled' || skips.has(`m:${m.id}:${ymd(date)}`) });
+      }
     }
     items.sort((a, b) => a.start - b.start);
     if (items.length) out.push({ date, items });

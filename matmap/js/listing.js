@@ -63,9 +63,8 @@ export function gymColors(ids, saved = {}) {
 export function itemHtml(it, { showGym = true, showDay = false, gymClass = '' } = {}) {
   const sub = [showDay ? dayShort(it.start) : '', showGym ? it.gym.name : '', typeLabel(it),
     it.type === 'mat' ? fmtFee(it.fee) : it.instructor].filter(Boolean).join(' · ');
-  const tag = it.type === 'mat'
-    ? (it.cancelled ? '<span class="mm-tag off">Cancelled</span>' : '<span class="mm-tag mat">Open mat</span>')
-    : '<span class="mm-tag">Class</span>';
+  const tag = it.cancelled ? '<span class="mm-tag off">Cancelled</span>'
+    : it.type === 'mat' ? '<span class="mm-tag mat">Open mat</span>' : '<span class="mm-tag">Class</span>';
   return `<div class="mm-srow${it.cancelled ? ' cancelled' : ''}${gymClass ? ` mm-gymbar ${gymClass}" data-gym="${esc(it.gym.id)}` : ''}">
     <div class="mm-time"><b>${clockHtml(it.start)}</b>${it.end ? `<span>→ ${clockHtml(it.end)}</span>` : ''}</div>
     <div class="mm-what"><b>${esc(it.title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>

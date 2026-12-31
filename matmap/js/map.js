@@ -100,7 +100,15 @@ async function refresh({ fit = false } = {}) {
 }
 
 // Gyms with an open mat in the next 7 days.
-const hasMat = (id) => data.mats.some((m) => m.school_id === id && m.status !== 'cancelled');
+// Gyms with an open mat session (not cancelled) in the next 7 days, worked out once per load.
+const matGyms = new WeakMap();
+const hasMat = (id) => {
+  if (!matGyms.has(data)) {
+    matGyms.set(data, new Set(upcoming(data, { days: 7 }).flatMap((d) => d.items)
+      .filter((it) => it.type === 'mat' && !it.cancelled).map((it) => it.gym.id)));
+  }
+  return matGyms.get(data).has(id);
+};
 const matches = (g) => !query || [g.name, g.city].some((x) => (x || '').toLowerCase().includes(query));
 const visible = () => data.gyms.filter((g) => (!onlyMats || hasMat(g.id)) && matches(g));
 
