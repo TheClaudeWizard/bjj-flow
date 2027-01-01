@@ -415,3 +415,13 @@ body.mm-doc .mm-doc-back{color:var(--ink);display:inline-flex;align-items:center
 .mm-roster-who b{display:block;font-weight:600;font-size:15px;overflow-wrap:anywhere;}
 .mm-roster-who span{display:block;font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere;}
 .mm-roster .belt{margin-top:0;flex:none;}
+
+/* ── Owner schedule screens: day buttons, Repeat weekly, skipped dates ── */
+.account label.check{font-family:var(--sans);font-weight:400;font-size:15px;text-transform:none;letter-spacing:0;color:var(--ink);min-height:44px;}
+.account label.check input{-webkit-appearance:checkbox;appearance:auto;accent-color:var(--ink);box-shadow:none;}
+.matmap .daypick button{border:1px solid var(--ink);border-radius:0;background:transparent;color:var(--ink);
+  font-family:var(--mono);font-weight:600;font-size:11px;letter-spacing:.08em;text-transform:uppercase;}
+.matmap .daypick button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg);}
+.matmap .item-acts{flex-wrap:wrap;justify-content:flex-end;}
+.matmap .item:has(.item-acts){flex-wrap:wrap;row-gap:10px;}
+.matmap .item:has(.item-acts) .item-main{flex:1 1 220px;min-width:0;}

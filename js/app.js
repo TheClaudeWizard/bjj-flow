@@ -12,7 +12,7 @@ import { profileView, postView, searchView, requestsView, blockedView } from './
 import { supabase } from './supabase.js';
 
 // Bump on every deploy so you can see which version the phone is running.
-const APP_VERSION = '0.6.0';
+const APP_VERSION = '0.6.1';
 
 const TAB_KEY = 'bjjflow.tab';
 const TABS = ['feed', 'map', 'notebook', 'account'];
